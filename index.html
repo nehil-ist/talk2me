@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Screen</title>
 <style>
@@ -16,16 +18,17 @@
     padding-top:env(safe-area-inset-top, 0px); padding-bottom:env(safe-area-inset-bottom, 0px); }
   .pane { flex:1; min-height:0; overflow:auto; padding:4vw; font-size:4vw; line-height:1.25;
     outline:none; white-space:pre-wrap; word-break:break-word; }
-  #topWrap { display:flex; align-items:center; justify-content:center; }
-  #top { max-width:100%; min-width:2px; min-height:1.25em; text-align:center; outline:none;
+  #topWrap { display:flex; flex-direction:column; align-items:center; }
+  #top { margin:auto 0; flex:none; max-width:100%; min-width:2px; min-height:1.25em; text-align:center; outline:none;
     white-space:pre-wrap; word-break:break-word; }
-  #bottom { position:fixed; left:50%; bottom:calc(7vh + var(--kb, 0px) + env(safe-area-inset-bottom, 0px)); z-index:4;
-    transform:translateX(-50%); width:min(720px, 70%); display:none; gap:8px; align-items:center; margin:0; }
-  body.inroom:not(.host) #bottom { display:flex; }
-  #msg { flex:1; min-width:0; height:46px; box-sizing:border-box; padding:0 18px; border-radius:999px; border:1px solid var(--chatline);
-    background:var(--chatbg); color:inherit; font:inherit; font-size:max(16px, 1.3vw); outline:none; }
+  #bottom { position:fixed; left:50%; bottom:calc(14px + var(--kb, 0px) + env(safe-area-inset-bottom, 0px)); z-index:4;
+    transform:translateX(-50%); width:min(460px, calc(100% - 16px)); display:none; gap:6px; align-items:center; margin:0; }
+  body.inroom #bottom { display:flex; }
+  body.drawing #bottom { opacity:.35; pointer-events:none; }
+  #msg { flex:1; min-width:0; height:38px; box-sizing:border-box; padding:0 16px; border-radius:999px; border:1px solid var(--chatline);
+    background:var(--chatbg); color:inherit; font:inherit; font-size:14px; outline:none; }
   #msg:focus { border-color:var(--muted); }
-  #send { height:46px; flex:none; padding:0 20px; border:0; border-radius:999px; background:#d02a2a; color:#fff; font:inherit; font-size:15px; font-weight:700; cursor:pointer; }
+  #send { height:38px; flex:none; padding:0 16px; border:0; border-radius:999px; background:#d02a2a; color:#fff; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
   .pane:empty::before, #top:empty::before { content:attr(data-ph); opacity:.3; }
 
   #draw { position:fixed; inset:0; width:100%; height:100%; z-index:3; pointer-events:none; }
@@ -135,7 +138,7 @@
 
   /* entry screen: big headline on one side, create / join on the other */
   body { --lb-bg:#f6f4f0; --lb-fg:#111; --lb-muted:rgba(0,0,0,.56); --lb-line:rgba(0,0,0,.16); --lb-red:#e02424; }
-  body.lobby #bar, body.lobby #handle, body.lobby #chat, body.lobby #perm, body.lobby #status, body.lobby #draw, body.lobby #screen { display:none !important; }
+  body.lobby #bar, body.lobby #handle, body.lobby #chatWrap, body.lobby #perm, body.lobby #status, body.lobby #draw, body.lobby #screen { display:none !important; }
   #lobby { position:fixed; inset:0; z-index:30; display:none; overflow:auto; box-sizing:border-box; color:var(--lb-fg); background:var(--lb-bg);
     padding:calc(24px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px)); }
   body.lobby #lobby { display:flex; }
@@ -235,18 +238,44 @@
   #whoList .t { font-size:12px; color:rgba(255,255,255,.55); }
   body.lobby #who { display:none; }
 
-  /* chat: Twitch-style feed, newest at the bottom, old lines fade out at the top */
-  #chat { position:fixed; left:12px; bottom:calc(20vh + env(safe-area-inset-bottom, 0px));
-    width:clamp(260px, 30vw, 560px); max-height:46vh; z-index:4; pointer-events:none;
-    display:flex; flex-direction:column; justify-content:flex-end; overflow:hidden;
-    padding:10px 0 6px; box-sizing:border-box; border-radius:12px; background:var(--chatbg);
-    border:1px solid var(--chatline); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
-    -webkit-mask-image:linear-gradient(to bottom, transparent 0, #000 40px);
-    mask-image:linear-gradient(to bottom, transparent 0, #000 40px); }
-  #chat:empty { display:none; }
-  #chat .line { flex:none; padding:3px 12px; font-size:max(14px, 1.15vw); line-height:1.4;
+  /* who drew what */
+  #tags, #live { position:fixed; inset:0; z-index:3; pointer-events:none; overflow:hidden; }
+  .dtag { position:absolute; transform:translate(6px, -100%); max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    padding:2px 7px; border-radius:8px 8px 8px 2px; color:#fff; font:700 11px/1.4 system-ui, sans-serif; }
+  #live .dtag { animation:pop .18s ease-out; transition:left .08s linear, top .08s linear; }
+  body.lobby #tags, body.lobby #live, body.lobby #mfs { display:none !important; }
+
+  /* phones: always-there fullscreen and landscape buttons */
+  #mfs { position:fixed; top:calc(8px + env(safe-area-inset-top, 0px)); left:112px; z-index:7; display:none; gap:6px; }
+  #mfs button { display:grid; place-items:center; width:36px; height:30px; padding:0; border-radius:999px; border:1px solid rgba(255,255,255,.14);
+    background:rgba(18,18,18,.88); color:#fff; cursor:pointer; }
+  #mfs svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  @media (pointer:coarse) { #mfs { display:flex; } }
+
+  /* chat: scrollable feed with a height limit, fading out at the top, and an arrow to tuck it away */
+  #chatWrap { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(58px + var(--kb, 0px) + env(safe-area-inset-bottom, 0px));
+    width:min(460px, calc(100% - 16px)); z-index:4; display:flex; flex-direction:column; align-items:center; gap:4px; pointer-events:none; }
+  #chatWrap.empty, body.lobby #chatWrap { display:none; }
+  #chatBtn { display:flex; align-items:center; gap:6px; height:28px; padding:0 12px; border-radius:999px; border:1px solid var(--chatline);
+    background:var(--chatbg); color:inherit; font:600 12px system-ui, sans-serif; cursor:pointer; pointer-events:auto; }
+  #chatBtn svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; transition:transform .25s; }
+  body.chatoff #chatBtn svg { transform:rotate(180deg); }
+  #chatNew:empty { display:none; }
+  #chatNew { padding:0 6px; border-radius:9px; background:#d02a2a; color:#fff; }
+  #chat { align-self:stretch; max-height:26vh; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; pointer-events:auto;
+    display:flex; flex-direction:column; padding:22px 0 4px; box-sizing:border-box; border-radius:14px;
+    background:linear-gradient(to bottom, transparent, var(--chatbg) 56px);
+    -webkit-mask-image:linear-gradient(to bottom, transparent 0, rgba(0,0,0,.45) 18px, #000 52px);
+    mask-image:linear-gradient(to bottom, transparent 0, rgba(0,0,0,.45) 18px, #000 52px); }
+  #chat > :first-child { margin-top:auto; }
+  body.chatoff #chat { display:none; }
+  body.drawing #chat { pointer-events:none; }
+  #chat .line { flex:none; padding:2px 14px; font-size:13.5px; line-height:1.45;
     word-break:break-word; overflow-wrap:anywhere; animation:chatin .32s cubic-bezier(.2,.9,.3,1.1), chatflash 1s ease-out; }
   #chat .nm { font-weight:700; }
+  #chat .badge { display:inline-flex; align-items:center; gap:3px; margin-right:6px; padding:0 6px 0 5px; border-radius:5px; background:#d02a2a; color:#fff;
+    font-size:10.5px; font-weight:700; line-height:16px; vertical-align:1px; }
+  #chat .badge svg { width:10px; height:10px; fill:currentColor; }
   #chat .co { color:var(--muted); }
   @keyframes chatin { from { opacity:0; transform:translate(-14px, 8px) scale(.97); } to { opacity:1; transform:none; } }
   @keyframes chatflash { from { background-color:rgba(128,128,128,.28); } to { background-color:rgba(128,128,128,0); } }
@@ -274,6 +303,19 @@
     *, *::before, *::after { animation-duration:.01ms !important; animation-delay:0s !important; transition-duration:.01ms !important; }
   }
 
+  /* phone turned sideways */
+  @media (max-height:500px) and (pointer:coarse) {
+    #bar { gap:5px; padding:calc(46px + env(safe-area-inset-top, 0px)) 8px 24px; }
+    #bar .lbl, #bar kbd, #bar .sep { display:none; }
+    #who { top:calc(8px + env(safe-area-inset-top, 0px)); bottom:auto; left:8px; right:auto; flex-direction:column; align-items:flex-start; }
+    #whoBtn { height:30px; padding:0 12px; font-size:13px; }
+    #bottom { bottom:calc(6px + var(--kb, 0px) + env(safe-area-inset-bottom, 0px)); }
+    #msg { font-size:16px; }
+    #chatWrap { bottom:calc(48px + var(--kb, 0px) + env(safe-area-inset-bottom, 0px)); }
+    #chat { max-height:22vh; }
+    #topWrap { padding-top:44px; }
+  }
+
   @media (max-width:700px) {
     #bar { gap:6px; padding:calc(10px + env(safe-area-inset-top, 0px)) 8px 38px; }
     #bar button, #bar .snd, #bar .sel { height:38px; padding:0 11px; }
@@ -287,9 +329,12 @@
     #who { top:calc(8px + env(safe-area-inset-top, 0px)); bottom:auto; left:8px; right:auto; flex-direction:column; align-items:flex-start; }
     #whoBtn { height:30px; padding:0 12px; font-size:13px; }
     #status { bottom:calc(64px + var(--kb, 0px) + env(safe-area-inset-bottom, 0px)); }
-    #bottom { width:calc(100% - 16px); bottom:calc(12px + var(--kb, 0px) + env(safe-area-inset-bottom, 0px)); }
-    #msg { font-size:16px; }
-    #chat { left:8px; right:8px; width:auto; max-height:38vh; bottom:calc(72px + var(--kb, 0px) + env(safe-area-inset-bottom, 0px)); border-radius:10px; }
+    #bottom { bottom:calc(12px + var(--kb, 0px) + env(safe-area-inset-bottom, 0px)); }
+    #msg { height:46px; font-size:16px; }
+    #send { height:46px; }
+    #chatWrap { bottom:calc(66px + var(--kb, 0px) + env(safe-area-inset-bottom, 0px)); }
+    #chat { max-height:24vh; }
+    #topWrap { padding-top:52px; }
     #chat .line { font-size:14px; padding:2px 10px; line-height:1.35; }
   }
 </style>
@@ -306,7 +351,12 @@
 <div id="scare"><img id="scareImg" alt=""></div>
 
 <div id="boxes"></div>
-<div id="chat"></div>
+<div id="tags"></div><div id="live"></div>
+<div id="mfs">
+  <button id="mFull" type="button" title="Fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
+  <button id="mLand" type="button" title="Landscape" aria-label="Landscape"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="2"/><path d="M18 11v3"/></svg></button>
+</div>
+<div id="chatWrap" class="empty"><button id="chatBtn" type="button" aria-expanded="true" aria-controls="chat" title="Hide chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span id="chatLbl">Hide chat</span><span id="chatNew"></span></button><div id="chat"></div></div>
 <div id="layers"></div>
 <input type="file" id="file" accept="image/*" hidden>
 
@@ -333,6 +383,7 @@
   <button class="donly" id="by" title="Layers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg><span class="lbl">Layers</span></button>
   <button class="honly" id="bx" title="Clear drawing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg><span class="lbl">Clear drawing</span></button>
   <span class="sep honly"></span>
+  <button id="bwho" title="Show who drew what"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span class="lbl">Who drew</span></button>
   <button class="honly" id="bp" title="Who can draw"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="lbl">Who can draw</span></button>
   <button class="honly" id="bn" title="Clear chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="m9.5 7.5 5 5M14.5 7.5l-5 5"/></svg><span class="lbl">Clear chat</span></button>
   <button class="honly" id="bi" title="Image"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span class="lbl">Image</span></button>
@@ -395,7 +446,7 @@
 
   function currentName() { return myName || guest; }
   function hue(str) { var h = 0, i; for (i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 360; return h; }
-  function addChat(name, text) {
+  function addChat(name, text, isHost) {
     name = String(name || 'guest').slice(0, 20); text = String(text || '').slice(0, 200);
     if (!text.trim()) return;
     var line = document.createElement('div'); line.className = 'line';
@@ -403,11 +454,39 @@
     n.style.color = 'hsl(' + hue(name.toLowerCase()) + ',80%,var(--nl))';
     var co = document.createElement('span'); co.className = 'co'; co.textContent = ':';
     var t = document.createElement('span'); t.className = 'tx'; t.textContent = text;
+    if (isHost) {
+      var bd = document.createElement('span'); bd.className = 'badge';
+      bd.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 5 4 4-7 4 7 5-4-2 12H5z"/></svg>HOST';
+      line.appendChild(bd);
+    }
     line.appendChild(n); line.appendChild(co); line.appendChild(document.createTextNode(' ')); line.appendChild(t);
+    var atEnd = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 40;
     chatEl.appendChild(line);
-    while (chatEl.children.length > 40) chatEl.removeChild(chatEl.firstChild);
+    while (chatEl.children.length > 100) chatEl.removeChild(chatEl.firstChild);
+    $('chatWrap').classList.remove('empty');
+    if (b.classList.contains('chatoff')) { unread++; $('chatNew').textContent = String(unread); }
+    fit();
+    if (atEnd || name === currentName()) chatEl.scrollTop = chatEl.scrollHeight;   // don't yank someone who scrolled up
   }
-  function clearChat() { while (chatEl.firstChild) chatEl.removeChild(chatEl.firstChild); }
+  var unread = 0;
+  function clearChat() {
+    while (chatEl.firstChild) chatEl.removeChild(chatEl.firstChild);
+    unread = 0; $('chatNew').textContent = ''; $('chatWrap').classList.add('empty'); fit();
+  }
+  // on phones, keep the host's text above the chat and message box
+  function fit() {
+    var pane = $('topWrap'), top = innerHeight, i, r, els = [$('chatWrap'), $('bottom')];
+    pane.style.paddingBottom = '';
+    for (i = 0; i < els.length; i++) { r = els[i].getBoundingClientRect(); if (r.height) top = Math.min(top, r.top); }
+    if (top < innerHeight) pane.style.paddingBottom = Math.min(innerHeight * 0.6, innerHeight - top + 8) + 'px';
+  }
+  function setChat(open) {
+    b.classList.toggle('chatoff', !open);
+    $('chatBtn').setAttribute('aria-expanded', String(open));
+    $('chatBtn').title = $('chatLbl').textContent = open ? 'Hide chat' : 'Show chat';
+    if (open) { unread = 0; $('chatNew').textContent = ''; chatEl.scrollTop = chatEl.scrollHeight; }
+    fit();
+  }
 
   function clip(s) { return String(s || '').slice(0, MAX); }
 
@@ -563,6 +642,39 @@
       cx = main;
       cx.drawImage(sheet, 0, 0);
     });
+    renderTags();
+  }
+  var showWho = false, live = {};
+  function makeTag(sh, q) {
+    var el = document.createElement('span'), nm = sh.n || 'guest';
+    el.className = 'dtag'; el.textContent = nm; el.style.background = 'hsl(' + hue(nm.toLowerCase()) + ',65%,38%)';
+    moveTag(el, q); return el;
+  }
+  function moveTag(el, q) {
+    el.style.left = Math.min(q[0] * innerWidth, innerWidth - 90) + 'px';
+    el.style.top = Math.max(q[1] * innerHeight, 20) + 'px';
+  }
+  // one tag where each person's drawing starts; strokes close together share it
+  function renderTags() {
+    var box = $('tags'), placed = [];
+    box.textContent = '';
+    if (!showWho) return;
+    shapes.forEach(function (sh) {
+      var ly = layerById(sh.l || 'l1'), q = sh.p[0];
+      if (sh.k === 'eraser' || !ly || !ly.v) return;
+      if (placed.some(function (o) { return o.by === sh.by && Math.abs(o.x - q[0]) * innerWidth < 110 && Math.abs(o.y - q[1]) * innerHeight < 60; })) return;
+      placed.push({ by: sh.by, x: q[0], y: q[1] });
+      box.appendChild(makeTag(sh, q));
+    });
+  }
+  // a name that follows someone else's pen while they draw
+  function liveTag(sh) {
+    var ly = layerById(sh.l || 'l1'), q = sh.p[sh.p.length - 1], t = live[sh.by];
+    if (!ly || !ly.v) return;
+    if (!t) { t = live[sh.by] = { el: makeTag(sh, q) }; $('live').appendChild(t.el); }
+    moveTag(t.el, q);
+    clearTimeout(t.timer);
+    t.timer = setTimeout(function () { t.el.remove(); delete live[sh.by]; }, 2000);
   }
   var sheet = null, layers = [{ id: 'l1', name: 'Layer 1', v: 1 }], active = 'l1', MAXL = 8;
   function layerById(id) { for (var i = 0; i < layers.length; i++) if (layers[i].id === id) return layers[i]; return null; }
@@ -666,7 +778,7 @@
   function addBox() {
     if (role !== 'host' || boxes.length >= 30) return;
     setDraw(false);
-    var n = boxes.length % 6, bx = { id: 'b' + Date.now().toString(36), x: 0.35 + n * 0.02, y: 0.62 + n * 0.03, w: 0.3, s: 0.03, text: '' };
+    var n = boxes.length % 6, bx = { id: 'b' + Date.now().toString(36), x: 0.35 + n * 0.02, y: 0.2 + n * 0.03, w: 0.3, s: 0.03, text: '' };
     boxes.push(bx); makeBox(bx).focus(); sendBoxes();
   }
   var STYLES = ['pen', 'marker', 'highlighter', 'water', 'eraser'];
@@ -729,7 +841,7 @@
       if (Array.isArray(q) && isFinite(q[0]) && isFinite(q[1])) pts.push([Math.max(0, Math.min(1, +q[0])), Math.max(0, Math.min(1, +q[1]))]);
     }
     if (!pts.length) return null;
-    return { id: String(s.id || '').slice(0, 40), by: String(s.by || '').slice(0, 40), k: STYLES.indexOf(s.k) > -1 ? s.k : 'pen', sm: s.sm ? 1 : 0, w: Math.max(0.0015, Math.min(0.03, +s.w || 0.007)), l: String(s.l || 'l1').slice(0, 12), c: /^#[0-9a-f]{6}$/i.test(s.c) ? s.c : '#ff2b2b', p: pts };
+    return { id: String(s.id || '').slice(0, 40), by: String(s.by || '').slice(0, 40), k: STYLES.indexOf(s.k) > -1 ? s.k : 'pen', sm: s.sm ? 1 : 0, w: Math.max(0.0015, Math.min(0.03, +s.w || 0.007)), l: String(s.l || 'l1').slice(0, 12), n: String(s.n || 'guest').slice(0, 20), c: /^#[0-9a-f]{6}$/i.test(s.c) ? s.c : '#ff2b2b', p: pts };
   }
   function pushShape(force) {
     var now = Date.now();
@@ -773,7 +885,7 @@
     var sh = cleanShape(d.s);
     if (!sh || !sh.id) return;
     sh.by = String(d.cid).slice(0, 40);
-    upsert(sh); render();
+    upsert(sh); render(); liveTag(sh);
   }
   function acceptUndo(d) {
     if (!trusted(d.cid)) return;
@@ -835,7 +947,7 @@
     if (!layerById(active).v) { setStatus('that layer is hidden'); setTimeout(resetStatus, 1500); return; }
     try { cv.setPointerCapture(e.pointerId); } catch (x) {}
     var p = pt(e); sx = p[0]; sy = p[1]; lastRaw = p;
-    cur = { id: cid + '-' + (++shapeN).toString(36) + Date.now().toString(36), by: cid, k: penStyle, l: active, sm: smoothOn ? 1 : 0, w: penSize * 0.0023, c: penColor, p: [p] };
+    cur = { id: cid + '-' + (++shapeN).toString(36) + Date.now().toString(36), by: cid, n: currentName(), k: penStyle, l: active, sm: smoothOn ? 1 : 0, w: penSize * 0.0023, c: penColor, p: [p] };
     shapes.push(cur); render(); pushShape(true);
   });
   cv.addEventListener('pointermove', function (e) {
@@ -943,8 +1055,8 @@
     if (!subscribed) { setStatus('not connected yet'); return; }
     var now = Date.now(); if (now - lastChat < 700) return; lastChat = now;
     var name = currentName();
-    sendAll({ t: 'chat', name: name, text: text });
-    addChat(name, text);
+    sendAll({ t: 'chat', name: name, text: text, host: role === 'host' });
+    addChat(name, text, role === 'host');
     msgEl.value = '';
   }
   function onMemberData(d) {
@@ -959,7 +1071,7 @@
     else if (d.t === 'perm') applyPerm(d);
     else if (d.t === 'layers') applyLayers(d.layers);
     else if (d.t === 'boxes') setBoxes(d.boxes);
-    else if (d.t === 'chat') addChat(d.name, d.text);
+    else if (d.t === 'chat') addChat(d.name, d.text, !!d.host);
     else if (d.t === 'clearchat') clearChat();
     else if (d.t === 'image') showScare(d.src, d.secs, !!d.sound);
   }
@@ -977,6 +1089,7 @@
     $('roomCode').textContent = myCode; $('roomPeople').textContent = '';
     try { history.replaceState(null, '', '#' + myCode); } catch (e) {}
     connect(myCode, r);
+    setChat(true);
     if (r === 'host') topP.focus(); else if (!matchMedia('(pointer:coarse)').matches) msgEl.focus();
     peek();
   }
@@ -1006,11 +1119,7 @@
   function shake(el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
   function goCreate() {
     saveName();
-    var code = '';
-    try { code = localStorage.getItem('ts-code') || ''; } catch (e) {}
-    if (!code) code = randCode();
-    try { localStorage.setItem('ts-code', code); } catch (e) {}
-    transition('host', code);
+    transition('host', randCode());   // a fresh code for every new room
   }
   function goJoin() {
     var c = lbCode.value.trim();
@@ -1081,9 +1190,23 @@
     var lift = function () { b.style.setProperty('--kb', Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + 'px'); };
     visualViewport.addEventListener('resize', lift); visualViewport.addEventListener('scroll', lift);
   }
+  function isFull() { return document.fullscreenElement || document.webkitFullscreenElement; }
+  function say(t) { setStatus(t); setTimeout(resetStatus, 4500); }
+  function goFull() {
+    var el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req) { say('on iPhone: tap Share, then Add to Home Screen'); return Promise.reject(); }
+    return Promise.resolve(req.call(el));
+  }
   function fs() {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+    if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else goFull().catch(function () {});
+  }
+  function landscape() {
+    var o = window.screen && window.screen.orientation;
+    if (o && o.type.indexOf('landscape') === 0 && isFull()) { if (o.unlock) o.unlock(); fs(); return; }
+    (isFull() ? Promise.resolve() : goFull())
+      .then(function () { return o.lock('landscape'); })
+      .catch(function () { say('turn your phone sideways (rotation lock off)'); });
   }
   function stagger() {
     var i = 0;
@@ -1106,6 +1229,11 @@
   $('col').oninput = function () { penColor = this.value; };
   $('bz').onclick = undo;
   $('bt').onclick = addBox;
+  $('bwho').onclick = function () { showWho = !showWho; this.classList.toggle('on', showWho); renderTags(); };
+  $('mFull').onclick = fs;
+  $('mLand').onclick = landscape;
+  $('chatBtn').onclick = function () { setChat(b.classList.contains('chatoff')); };
+  window.addEventListener('resize', fit);
   $('whoBtn').onclick = function () { this.setAttribute('aria-expanded', String(b.classList.toggle('whoopen'))); };
   document.addEventListener('pointerdown', function (e) {
     if (e.target.closest && e.target.closest('#who')) return;
