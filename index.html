@@ -98,25 +98,19 @@
 </div>
 <div id="status">starting</div>
 
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 (function () {
   // ---- settings you can change ----
+  var SUPABASE_URL = 'PASTE_YOUR_PROJECT_URL_HERE';   // e.g. https://abcdefgh.supabase.co
+  var SUPABASE_KEY = 'sb_publishable_X76AclHeVck8Kx9OIiniEw_CCdqBvhQ';   // publishable key (safe to be public)
   var SECRET = 'tutor777';        // type this on the student screen to become the teacher
-  var PREFIX = 'tscreen-';        // just a name tag so codes don't clash with other apps
   var MAX = 600;                  // max characters per side
 
   function $(id) { return document.getElementById(id); }
   var b = document.body, topP = $('top'), botP = $('bottom'), statusEl = $('status'), joinEl = $('join');
-  var role = null, color = 'white', timer, retryTimer, extra = '', myCode = '';
-  var peer = null, conns = [], tconn = null;
-
-  var PCFG = { config: { iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun.cloudflare.com:3478' },
-    { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }
-  ] } };
+  var role = null, color = 'white', timer, guardTimer, extra = '', myCode = '';
+  var sb = null, ch = null, subscribed = false, teachers = 0, students = 0;
 
   function clip(s) { return String(s || '').slice(0, MAX); }
   function applyColor(c) { color = (c === 'black') ? 'black' : 'white'; b.classList.toggle('dark', color === 'black'); }
@@ -126,8 +120,68 @@
     if (el.contentEditable !== 'plaintext-only') el.setAttribute('contenteditable', 'true');
   }
   function setStatus(s) { if (s !== undefined) extra = s; statusEl.textContent = extra; }
-  function openConns() { return conns.filter(function (c) { return c.open; }); }
-  function sendAll(m) { openConns().forEach(function (c) { try { c.send(m); } catch (e) {} }); }
+
+  // ---------- connection (Supabase Realtime) ----------
+  function sendAll(m) {
+    if (!ch || !subscribed) return;
+    try { ch.send({ type: 'broadcast', event: 'm', payload: m }); } catch (e) {}
+  }
+  function leave() {
+    clearTimeout(guardTimer);
+    if (ch && sb) { try { sb.removeChannel(ch); } catch (e) {} }
+    ch = null; subscribed = false; teachers = 0; students = 0;
+    b.classList.remove('joined');
+  }
+  function people() {
+    if (!ch) return;
+    var st = ch.presenceState(), t = 0, s = 0;
+    Object.keys(st).forEach(function (k) {
+      st[k].forEach(function (p) { if (p.role === 'teacher') t++; else if (p.role === 'student') s++; });
+    });
+    teachers = t; students = s;
+    if (role === 'teacher') teacherStatus();
+    else if (subscribed) setStatus(teachers ? 'connected' : 'waiting for teacher');
+  }
+  function teacherStatus() {
+    if (role !== 'teacher') return;
+    setStatus('code ' + myCode + ' \u00b7 ' + (students ? students + (students === 1 ? ' student' : ' students') : 'waiting for student'));
+  }
+  function connect(code, r) {
+    if (!window.supabase || !window.supabase.createClient) { setStatus('could not load Supabase (check internet)'); return; }
+    if (SUPABASE_URL.indexOf('PASTE') === 0) { setStatus('add your Supabase project URL at the top of index.html'); return; }
+    leave();
+    if (!sb) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    var c = sb.channel('screen-' + code, { config: { broadcast: { self: false } } });
+    ch = c;
+    c.on('broadcast', { event: 'm' }, function (msg) { onMsg(msg && msg.payload); });
+    c.on('presence', { event: 'sync' }, people);
+    setStatus('connecting');
+    guardTimer = setTimeout(function () {
+      if (ch === c && !subscribed) setStatus('cannot reach the server (network may be blocking it)');
+    }, 12000);
+    c.subscribe(function (status) {
+      if (ch !== c) return;
+      if (status === 'SUBSCRIBED') {
+        clearTimeout(guardTimer);
+        subscribed = true;
+        c.track({ role: r });
+        if (r === 'student') { b.classList.add('joined'); sendAll({ t: 'hello' }); sendReply(); setStatus('waiting for teacher'); }
+        else teacherStatus();
+        people();
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        subscribed = false;
+        setStatus('connection problem, retrying');
+      }
+    });
+  }
+
+  function onMsg(d) {
+    if (!d || typeof d !== 'object') return;
+    if (role === 'teacher') {
+      if (d.t === 'reply') botP.textContent = clip(d.text);
+      else if (d.t === 'hello') { sendAll(topState()); sendAll({ t: 'drawAll', shapes: shapes }); }
+    } else if (role === 'student') onStudentData(d);
+  }
 
   // ---------- drawing ----------
   var cv = $('draw'), cx = cv.getContext('2d');
@@ -174,7 +228,7 @@
   }
   function pushShape(force) {
     var now = Date.now();
-    if (!force && now - lastSend < 50) return;
+    if (!force && now - lastSend < 60) return;
     lastSend = now;
     sendAll({ t: 'shape', i: shapes.length - 1, s: cur });
   }
@@ -253,12 +307,18 @@
   function loadImage(f) {
     var url = URL.createObjectURL(f), im = new Image();
     im.onload = function () {
-      var m = 1280, sc = Math.min(1, m / Math.max(im.width, im.height));
-      var c = document.createElement('canvas');
-      c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
-      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-      armed = c.toDataURL('image/jpeg', 0.82);
+      // shrink until it is small enough to send (the free plan allows about 250 KB per message)
+      var steps = [[900, 0.7], [800, 0.6], [640, 0.55], [520, 0.5], [420, 0.45]], out = '', i, sc, c;
+      for (i = 0; i < steps.length; i++) {
+        sc = Math.min(1, steps[i][0] / Math.max(im.width, im.height));
+        c = document.createElement('canvas');
+        c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        out = c.toDataURL('image/jpeg', steps[i][1]);
+        if (out.length < 190000) break;
+      }
       URL.revokeObjectURL(url);
+      armed = out;
       $('thumb').src = armed; $('thumb').style.display = 'block';
     };
     im.onerror = function () { URL.revokeObjectURL(url); setStatus('could not read that image'); };
@@ -266,7 +326,7 @@
   }
   function sendScare() {
     if (!armed) { $('file').click(); return; }
-    if (!openConns().length) { setStatus('no student connected'); setTimeout(teacherStatus, 1500); return; }
+    if (!students) { setStatus('no student connected'); setTimeout(teacherStatus, 1500); return; }
     sendAll({ t: 'image', src: armed, secs: +$('secs').value, sound: $('snd').checked });
     setStatus('sent'); setTimeout(teacherStatus, 1500);
   }
@@ -274,55 +334,19 @@
   // ---------- teacher side ----------
   function topState() { return { t: 'top', text: clip(topP.innerText), color: color }; }
   function broadcast() { if (role === 'teacher') sendAll(topState()); }
-  function teacherStatus() {
-    if (role !== 'teacher') return;
-    var n = openConns().length;
-    setStatus('code ' + myCode + ' \u00b7 ' + (n ? n + (n === 1 ? ' student' : ' students') : 'waiting for student'));
-  }
   function randCode() { return String(Math.floor(10000 + Math.random() * 90000)); }
-  function startTeacher(code) {
-    if (typeof Peer === 'undefined') { setStatus('could not load PeerJS (check internet)'); return; }
-    if (!code) { try { code = localStorage.getItem('ts-code'); } catch (e) {} }
+  function startTeacher() {
+    var code = '';
+    try { code = localStorage.getItem('ts-code') || ''; } catch (e) {}
     if (!code) code = randCode();
-    setStatus('connecting');
-    var p = new Peer(PREFIX + code, PCFG);
-    peer = p;
-    p.on('open', function () {
-      myCode = code;
-      try { localStorage.setItem('ts-code', code); } catch (e) {}
-      teacherStatus();
-    });
-    p.on('connection', function (c) {
-      setStatus('student is connecting\u2026');
-      var joined = function () {
-        if (conns.indexOf(c) !== -1) return;
-        conns.push(c);
-        c.send(topState());
-        c.send({ t: 'drawAll', shapes: shapes });
-        teacherStatus();
-      };
-      c.on('open', joined);
-      if (c.open) joined();
-      setTimeout(function () {
-        if (!c.open) setStatus('a student tried to connect but it failed (their network may be blocking it)');
-      }, 12000);
-      c.on('data', function (d) { if (d && d.t === 'reply') botP.textContent = clip(d.text); });
-      var gone = function () { conns = conns.filter(function (x) { return x !== c; }); teacherStatus(); };
-      c.on('close', gone); c.on('error', gone);
-    });
-    p.on('error', function (err) {
-      if (err.type === 'unavailable-id') { p.destroy(); startTeacher(randCode()); }
-      else setStatus('connection problem (' + err.type + ')');
-    });
-    p.on('disconnected', function () { try { p.reconnect(); } catch (e) {} });
+    try { localStorage.setItem('ts-code', code); } catch (e) {}
+    myCode = code;
+    connect(code, 'teacher');
   }
 
   // ---------- student side ----------
-  function sendReply() {
-    if (tconn && tconn.open) { try { tconn.send({ t: 'reply', text: clip(botP.innerText) }); } catch (e) {} }
-  }
+  function sendReply() { sendAll({ t: 'reply', text: clip(botP.innerText) }); }
   function onStudentData(d) {
-    if (!d) return;
     var i, s, list;
     if (d.t === 'top') { topP.textContent = clip(d.text); applyColor(d.color); }
     else if (d.t === 'drawAll' && Array.isArray(d.shapes)) {
@@ -337,35 +361,7 @@
   function joinStudent(code) {
     code = String(code || '').trim();
     if (!code || role !== 'student') return;
-    if (typeof Peer === 'undefined') { setStatus('could not load PeerJS (check internet)'); return; }
-    clearTimeout(retryTimer);
-    if (peer) { try { peer.destroy(); } catch (e) {} }
-    setStatus('connecting');
-    var p = new Peer(undefined, PCFG);
-    peer = p;
-    var guard = setTimeout(function () {
-      if (peer === p && !b.classList.contains('joined')) retry('taking too long, retrying (network may be blocking it)');
-    }, 12000);
-    var retry = function (msg) {
-      clearTimeout(guard);
-      b.classList.remove('joined');
-      setStatus(msg);
-      clearTimeout(retryTimer);
-      retryTimer = setTimeout(function () { if (role === 'student' && peer === p) joinStudent(code); }, 4000);
-    };
-    p.on('open', function () {
-      setStatus('reached server, looking for teacher\u2026');
-      var c = p.connect(PREFIX + code, { reliable: true });
-      tconn = c;
-      c.on('open', function () { clearTimeout(guard); b.classList.add('joined'); setStatus('connected'); sendReply(); });
-      c.on('data', onStudentData);
-      c.on('close', function () { retry('disconnected, retrying'); });
-      c.on('error', function () { retry('connection error, retrying'); });
-    });
-    p.on('error', function (err) {
-      if (err.type === 'peer-unavailable') retry('wrong code or teacher not online');
-      else retry('connection problem (' + err.type + ')');
-    });
+    connect(code, 'student');
   }
 
   // ---------- roles ----------
@@ -377,9 +373,7 @@
     topP.setAttribute('data-ph', role === 'teacher' ? 'type here' : '');
     botP.setAttribute('data-ph', role === 'teacher' ? '' : 'type here');
     if (role === 'teacher') {
-      clearTimeout(retryTimer);
-      if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
-      tconn = null; conns = [];
+      leave();
       shapes = []; render();
       botP.textContent = '';
       $('scare').classList.remove('on');
