@@ -22,6 +22,7 @@
   #bottom { position:fixed; left:50%; bottom:calc(7vh + env(safe-area-inset-bottom, 0px));
     transform:translateX(-50%); width:70%; flex:none; min-height:2em; max-height:22vh;
     padding:6px 12px; font-size:max(18px, 2.2vw); text-align:center; }
+  body.host #bottom { display:none; }
   .pane:empty::before, #top:empty::before { content:attr(data-ph); opacity:.3; }
 
   #draw { position:fixed; inset:0; width:100%; height:100%; z-index:3; pointer-events:none; }
@@ -49,8 +50,8 @@
   body.show #bar > *, body.pin #bar > * { pointer-events:auto;
     animation:barin .45s cubic-bezier(.2,.9,.3,1.1) backwards; animation-delay:calc(var(--i, 0) * 22ms); }
   @keyframes barin { from { opacity:0; transform:translateY(-12px) scale(.9); } to { opacity:1; transform:none; } }
-  body:not(.teacher) #bar .tonly { display:none !important; }
-  body:not(.teacher):not(.candraw) #bar .donly { display:none !important; }
+  body:not(.host) #bar .honly { display:none !important; }
+  body:not(.host):not(.candraw) #bar .donly { display:none !important; }
   #bar .sep { width:1px; height:22px; background:rgba(255,255,255,.18); margin:0 2px; pointer-events:none; }
 
   #bar button, #bar .snd, #bar .sel { display:inline-flex; align-items:center; gap:7px; height:36px; padding:0 12px;
@@ -74,6 +75,15 @@
   #bar .snd:has(#snd:checked) { background:rgba(255,255,255,.22); border-color:rgba(255,255,255,.3); }
   #bar #snd:not(:checked) ~ svg { opacity:.45; }
   #bar .sel { padding:0 8px 0 10px; }
+  #bar .seg { display:inline-flex; gap:2px; padding:3px; box-sizing:border-box; height:36px; border:1px solid rgba(255,255,255,.12);
+    border-radius:10px; background:rgba(255,255,255,.1); }
+  #bar .seg button { width:31px; height:28px; padding:0; justify-content:center; border:0; border-radius:7px; background:transparent; }
+  #bar .seg button:hover { background:rgba(255,255,255,.16); transform:none; }
+  #bar .seg button.on { background:rgba(255,255,255,.3); }
+  #bar button.tog.on { background:rgba(255,255,255,.28); border-color:rgba(255,255,255,.4); }
+  #bar #room .rc { font-weight:600; letter-spacing:.08em; font-variant-numeric:tabular-nums; }
+  #bar #room .rp { padding:1px 7px; border-radius:10px; background:rgba(255,255,255,.18); font-size:11.5px; font-weight:600; }
+  #bar #room .rp:empty { display:none; }
   #bar .sz { display:inline-flex; align-items:center; gap:8px; height:36px; padding:0 12px; box-sizing:border-box;
     border:1px solid rgba(255,255,255,.12); border-radius:10px; background:rgba(255,255,255,.1); color:#fff; font-size:13px; cursor:default; }
   @media (max-width:700px) { #bar .sz { height:38px; } }
@@ -89,24 +99,94 @@
   #col::-moz-color-swatch { border:0; border-radius:7px; }
   #thumb { height:34px; border-radius:8px; border:1px solid rgba(255,255,255,.25); display:none; animation:pop .3s cubic-bezier(.2,.9,.3,1.2); }
 
-  #perm { position:fixed; top:calc(62px + env(safe-area-inset-top, 0px)); right:12px; z-index:6; display:none;
-    background:rgba(20,20,20,.94); color:#fff; padding:10px 12px; border-radius:12px; font-size:14px;
-    border:1px solid rgba(255,255,255,.12); max-height:50vh; overflow:auto; min-width:170px; }
-  body.permopen.teacher #perm { display:block; animation:pop .22s cubic-bezier(.2,.9,.3,1.2); }
+  #perm { position:fixed; left:12px; top:84px; z-index:6; display:none; box-sizing:border-box; width:250px; padding:10px;
+    background:rgba(18,18,18,.9); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); color:#fff; font-size:14px;
+    border:1px solid rgba(255,255,255,.12); border-radius:16px; transform-origin:top left;
+    box-shadow:0 16px 48px rgba(0,0,0,.4), 0 2px 8px rgba(0,0,0,.25); max-height:min(60vh, 420px); overflow:auto; }
+  #perm .ph { display:flex; align-items:center; justify-content:space-between; padding:2px 4px 10px; }
+  #perm .pt { font-weight:600; font-size:13px; letter-spacing:.02em; }
+  #perm .pc { min-width:20px; padding:1px 7px; border-radius:10px; background:rgba(255,255,255,.14); font-size:12px; text-align:center; font-variant-numeric:tabular-nums; }
+  #perm .pc:empty { display:none; }
+  #perm .prow { display:flex; align-items:center; gap:10px; padding:8px; border-radius:10px; cursor:pointer; transition:background .15s; }
+  #perm .prow:hover { background:rgba(255,255,255,.07); }
+  #perm .prow.all { background:rgba(255,255,255,.06); margin-bottom:6px; }
+  #perm .prow.dim .pn, #perm .prow.dim .av { opacity:.5; }
+  #perm .pn { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:opacity .2s; }
+  #perm .av { width:26px; height:26px; flex:none; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:700; text-transform:uppercase; transition:opacity .2s; }
+  #perm .sw { position:relative; flex:none; width:36px; height:21px; }
+  #perm .sw input { position:absolute; inset:0; width:100%; height:100%; opacity:0; margin:0; cursor:pointer; z-index:1; }
+  #perm .sw i { position:absolute; inset:0; border-radius:11px; background:rgba(255,255,255,.2); transition:background .2s; }
+  #perm .sw i::after { content:''; position:absolute; top:2.5px; left:2.5px; width:16px; height:16px; border-radius:50%; background:#fff;
+    box-shadow:0 1px 3px rgba(0,0,0,.4); transition:transform .25s cubic-bezier(.3,1.4,.5,1); }
+  #perm .sw input:checked + i { background:#d02a2a; }
+  #perm .sw input:checked + i::after { transform:translateX(15px); }
+  #perm .sw input:disabled { cursor:default; }
+  #perm .pempty { display:flex; flex-direction:column; align-items:center; gap:3px; padding:14px 8px 8px; text-align:center; color:rgba(255,255,255,.6); }
+  #perm .pempty svg { width:28px; height:28px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; opacity:.7; margin-bottom:4px; }
+  #perm .pempty b { color:#fff; font-weight:600; font-size:14px; }
+  #perm .pempty span { font-size:12px; }
+  body.permopen.host #perm { display:block; animation:pop .22s cubic-bezier(.2,.9,.3,1.2); }
   @keyframes pop { from { opacity:0; transform:translateY(-8px) scale(.94); } to { opacity:1; transform:none; } }
   #perm label { display:flex; gap:8px; align-items:center; padding:3px 0; cursor:pointer; }
   #perm .all { border-bottom:1px solid rgba(255,255,255,.2); margin-bottom:6px; padding-bottom:6px; }
 
-  #ids { position:fixed; top:calc(10px + env(safe-area-inset-top, 0px)); left:10px; display:flex; gap:8px; z-index:6; }
-  body:is(.show, .pin):not(.hidebar) #ids input { color:#fff; border-color:rgba(255,255,255,.35); }
-  #ids input { font:inherit; font-size:14px; padding:6px 8px; width:100px; box-sizing:border-box;
-    border:1px solid rgba(128,128,128,.5); border-radius:8px; background:transparent; color:inherit; opacity:.5; }
-  #ids input:focus { opacity:1; outline:none; }
-  #ids input { transition:opacity .2s, border-color .2s, background-color .2s; }
-  #ids input:focus { background:rgba(128,128,128,.14); border-color:rgba(128,128,128,.8); }
-  body.teacher #ids { display:none; }
-  body.joined #join { display:none; }
-  body.teacher #bottom { display:none; }
+  /* entry screen: big headline on one side, create / join on the other */
+  body { --lb-bg:#f6f4f0; --lb-fg:#111; --lb-muted:rgba(0,0,0,.56); --lb-line:rgba(0,0,0,.16); --lb-red:#e02424; }
+  body.lobby #bar, body.lobby #handle, body.lobby #chat, body.lobby #perm, body.lobby #status, body.lobby #draw, body.lobby #screen { display:none !important; }
+  #lobby { position:fixed; inset:0; z-index:30; display:none; overflow:auto; box-sizing:border-box; color:var(--lb-fg); background:var(--lb-bg);
+    padding:calc(24px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  body.lobby #lobby { display:flex; }
+  .lb-wrap { margin:auto; width:min(1040px, 100%); display:grid; grid-template-columns:1.25fr 1fr; gap:clamp(32px, 7vw, 96px); align-items:center; }
+  .lb-hero h1 { margin:0; font-size:clamp(42px, 6.2vw, 76px); white-space:nowrap; line-height:1.02; font-weight:800; letter-spacing:-.045em; }
+  .lb-hero h1 span { display:block; animation:lbrise .7s cubic-bezier(.2,.9,.25,1) both; }
+  .lb-hero h1 span:nth-child(2) { animation-delay:.09s; }
+  .lb-hero svg { display:block; width:78%; height:auto; margin:6px 0 14px; fill:none; stroke:var(--lb-red); stroke-width:7; stroke-linecap:round; }
+  .lb-hero path { stroke-dasharray:1; stroke-dashoffset:1; animation:lbdraw .9s .45s cubic-bezier(.6,0,.2,1) forwards; }
+  @keyframes lbdraw { to { stroke-dashoffset:0; } }
+  .lb-sub { margin:0; max-width:30ch; font-size:17px; line-height:1.5; color:var(--lb-muted); animation:lbrise .7s .2s both; }
+  .lb-form { display:flex; flex-direction:column; animation:lbrise .7s .15s cubic-bezier(.2,.9,.25,1) both; }
+  @keyframes lbrise { from { opacity:0; transform:translateY(22px); } to { opacity:1; transform:none; } }
+  .lb-label { margin-bottom:4px; font-size:14px; color:var(--lb-muted); }
+  .lb-input { width:100%; min-width:0; height:52px; box-sizing:border-box; padding:0 2px; border:0; border-bottom:2px solid var(--lb-line); border-radius:0;
+    background:transparent; color:inherit; font:inherit; font-size:20px; outline:none; transition:border-color .2s; }
+  .lb-input:focus { border-bottom-color:var(--lb-fg); }
+  .lb-input.shake { animation:lbshake .4s; border-bottom-color:var(--lb-red); }
+  @keyframes lbshake { 20%,60% { transform:translateX(-6px); } 40%,80% { transform:translateX(6px); } }
+  .lb-btn { display:flex; align-items:center; justify-content:center; height:54px; flex:none; padding:0 24px; border-radius:999px; border:2px solid var(--lb-fg);
+    background:transparent; color:var(--lb-fg); font:inherit; font-size:16px; font-weight:700; cursor:pointer;
+    transition:transform .18s cubic-bezier(.3,1.4,.5,1), background-color .2s, color .2s, border-color .2s; }
+  .lb-btn:hover { transform:translateY(-2px); }
+  .lb-btn:active { transform:scale(.97); }
+  .lb-btn:focus-visible { outline:3px solid var(--lb-red); outline-offset:3px; }
+  .lb-btn.pri { background:var(--lb-fg); color:var(--lb-bg); }
+  .lb-btn.pri:hover { background:var(--lb-red); border-color:var(--lb-red); color:#fff; }
+  #lbCreate { margin-top:22px; }
+  .lb-or { display:flex; align-items:center; gap:12px; margin:26px 0 8px; font-size:14px; color:var(--lb-muted); }
+  .lb-or::before, .lb-or::after { content:''; flex:1; height:1px; background:var(--lb-line); }
+  .lb-join { display:flex; align-items:flex-end; gap:12px; }
+  .lb-join .lb-input { flex:1; font-variant-numeric:tabular-nums; letter-spacing:.06em; }
+  @media (max-width:760px) {
+    .lb-wrap { grid-template-columns:1fr; max-width:420px; gap:32px; }
+    .lb-hero h1 { font-size:clamp(34px, 12.5vw, 60px); }
+    .lb-sub { font-size:15px; }
+  }
+
+  /* going into a room: two shutters close, show the code, then split open */
+  #enter { position:fixed; inset:0; z-index:40; display:none; overflow:hidden; color:#fff; }
+  #enter.on { display:block; }
+  #enter i { position:absolute; left:0; right:0; height:50.5%; background:#0d0d0d; transition:transform .45s cubic-bezier(.75,0,.2,1); }
+  #enter i.t { top:0; transform:translateY(-101%); }
+  #enter i.btm { bottom:0; transform:translateY(101%); }
+  #enter.shut i { transform:none; }
+  #enter .mid { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+    opacity:0; transform:scale(.85); transition:opacity .2s, transform .45s cubic-bezier(.3,1.4,.5,1); }
+  #enter.shut .mid { opacity:1; transform:none; transition-delay:.3s; }
+  #enter .mid small { font-size:15px; color:rgba(255,255,255,.65); }
+  #enter .mid b { font-size:clamp(48px, 13vw, 140px); line-height:1; letter-spacing:.04em; font-variant-numeric:tabular-nums; max-width:92vw; overflow:hidden; }
+  #enter .mid em { width:120px; height:5px; border-radius:3px; background:#e02424; transform:scaleX(0); transition:transform .6s .4s ease; }
+  #enter.shut .mid em { transform:none; }
+  body.arrive #topWrap { animation:arrive .8s cubic-bezier(.2,.9,.25,1) both; }
+  @keyframes arrive { from { opacity:0; transform:scale(.86); filter:blur(10px); } to { opacity:1; transform:none; filter:blur(0); } }
 
   /* chat: Twitch-style feed, newest at the bottom, old lines fade out at the top */
   #chat { position:fixed; left:12px; bottom:calc(20vh + env(safe-area-inset-bottom, 0px));
@@ -117,7 +197,6 @@
     -webkit-mask-image:linear-gradient(to bottom, transparent 0, #000 40px);
     mask-image:linear-gradient(to bottom, transparent 0, #000 40px); }
   #chat:empty { display:none; }
-  body.teacher #chat { bottom:calc(4vh + env(safe-area-inset-bottom, 0px)); }
   #chat .line { flex:none; padding:3px 12px; font-size:max(14px, 1.15vw); line-height:1.4;
     word-break:break-word; overflow-wrap:anywhere; animation:chatin .32s cubic-bezier(.2,.9,.3,1.1), chatflash 1s ease-out; }
   #chat .nm { font-weight:700; }
@@ -153,12 +232,12 @@
     #bar button, #bar .snd, #bar .sel { height:38px; padding:0 11px; }
     #bar .lbl, #bar kbd, #bar .sep { display:none; }
     #bar .sz input { width:70px; }
+    #bar .seg { height:38px; }
+    #bar .seg button { height:30px; }
     #bar .sel { padding:0 8px; }
-    body:not(.teacher) #bar { padding-top:calc(54px + env(safe-area-inset-top, 0px)); }
-    #perm { top:calc(58px + env(safe-area-inset-top, 0px)); right:8px; }
+    #perm { width:min(280px, calc(100vw - 24px)); }
     #bottom { width:92%; font-size:16px; }
     #chat { left:8px; right:8px; width:auto; max-height:38vh; bottom:calc(31vh + env(safe-area-inset-bottom, 0px)); border-radius:10px; }
-    body.teacher #chat { bottom:calc(3vh + env(safe-area-inset-bottom, 0px)); }
     #chat .line { font-size:14px; padding:2px 10px; line-height:1.35; }
   }
 </style>
@@ -174,43 +253,73 @@
 <div id="scare"><img id="scareImg" alt=""></div>
 
 <div id="chat"></div>
-<div id="ids">
-  <input id="join" placeholder="code" maxlength="12" autocomplete="off" spellcheck="false">
-  <input id="nm" placeholder="name" maxlength="20" autocomplete="off" spellcheck="false">
-</div>
 <input type="file" id="file" accept="image/*" hidden>
 
 <div id="bar">
-  <button class="tonly" id="bw" title="White (W)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span class="lbl">White</span><kbd>W</kbd></button>
-  <button class="tonly" id="bb" title="Black (B)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span class="lbl">Black</span><kbd>B</kbd></button>
-  <button class="tonly" id="bc" title="Clear text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg><span class="lbl">Clear text</span></button>
-  <span class="sep tonly"></span>
+  <button id="room" title="Copy invite link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span class="rc" id="roomCode">-----</span><span class="rp" id="roomPeople"></span></button>
+  <span class="sep"></span>
+  <button class="honly" id="bw" title="White (W)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span class="lbl">White</span><kbd>W</kbd></button>
+  <button class="honly" id="bb" title="Black (B)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span class="lbl">Black</span><kbd>B</kbd></button>
+  <button class="honly" id="bc" title="Clear text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg><span class="lbl">Clear text</span></button>
+  <span class="sep honly"></span>
   <button class="donly" id="bd" title="Draw (D)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span class="lbl">Draw</span><kbd>D</kbd></button>
+  <div class="donly seg" id="styles" role="group" aria-label="Brush style">
+    <button data-k="pen" title="Pen" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17c3-8 6 4 9-4s6 4 9-4"/></svg></button>
+    <button data-k="marker" title="Marker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg></button>
+    <button data-k="highlighter" title="Highlighter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg></button>
+    <button data-k="water" title="Watercolor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg></button>
+    <button data-k="eraser" title="Eraser (E)" aria-label="Eraser"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
+  </div>
   <label class="donly sz" title="Stroke size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17c3-8 6 4 9-4s6 4 9-4"/></svg><input type="range" id="sz" min="1" max="12" value="3"><span id="szv">3</span></label>
   <input class="donly" type="color" id="col" value="#ff2b2b" title="Colour">
+  <button class="donly tog on" id="bm" title="Smooth lines"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M5 17A12 12 0 0 1 17 5"/></svg><span class="lbl">Smooth</span></button>
   <button class="donly" id="bz" title="Undo (Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg><span class="lbl">Undo</span><kbd>Z</kbd></button>
-  <button class="tonly" id="bx" title="Clear drawing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg><span class="lbl">Clear drawing</span></button>
-  <span class="sep tonly"></span>
-  <button class="tonly" id="bp" title="Who can draw"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="lbl">Who can draw</span></button>
-  <button class="tonly" id="bn" title="Clear chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="m9.5 7.5 5 5M14.5 7.5l-5 5"/></svg><span class="lbl">Clear chat</span></button>
-  <button class="tonly" id="bi" title="Image"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span class="lbl">Image</span></button>
-  <img class="tonly" id="thumb" alt="">
-  <span class="tonly sel" title="How long it stays up"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><select id="secs">
+  <button class="honly" id="bx" title="Clear drawing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg><span class="lbl">Clear drawing</span></button>
+  <span class="sep honly"></span>
+  <button class="honly" id="bp" title="Who can draw"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="lbl">Who can draw</span></button>
+  <button class="honly" id="bn" title="Clear chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="m9.5 7.5 5 5M14.5 7.5l-5 5"/></svg><span class="lbl">Clear chat</span></button>
+  <button class="honly" id="bi" title="Image"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span class="lbl">Image</span></button>
+  <img class="honly" id="thumb" alt="">
+  <span class="honly sel" title="How long it stays up"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><select id="secs">
     <option value="2">2s</option><option value="3" selected>3s</option>
     <option value="5">5s</option><option value="8">8s</option>
   </select></span>
-  <label class="tonly snd" title="Sound"><input type="checkbox" id="snd" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span class="lbl">Sound</span></label>
-  <button class="tonly scarebtn" id="bs" title="Scare!"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 10h.01M15 10h.01M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z"/></svg><span class="lbl">Scare!</span></button>
+  <label class="honly snd" title="Sound"><input type="checkbox" id="snd" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span class="lbl">Sound</span></label>
+  <button class="honly scarebtn" id="bs" title="Scare!"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 10h.01M15 10h.01M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z"/></svg><span class="lbl">Scare!</span></button>
   <span class="sep"></span>
   <button id="bf" title="Fullscreen (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span class="lbl">Fullscreen</span><kbd>F</kbd></button>
   <button id="bh" title="Hide bar (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/></svg><span class="lbl">Hide bar</span><kbd>H</kbd></button>
+  <button id="bl" title="Leave room"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span class="lbl">Leave</span></button>
 </div>
 <button id="handle" aria-label="Show menu" title="Show menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
 <div id="perm">
-  <label class="all"><input type="checkbox" id="permAll"> everyone</label>
+  <div class="ph"><span class="pt">Who can draw</span><span class="pc" id="permCount"></span></div>
+  <label class="prow all"><span class="pn">Everyone</span><span class="sw"><input type="checkbox" id="permAll"><i></i></span></label>
   <div id="permList"></div>
 </div>
-<div id="status">starting</div>
+<div id="status"></div>
+
+<div id="lobby">
+  <div class="lb-wrap">
+    <div class="lb-hero">
+      <h1><span>One screen.</span><span>Everyone in.</span></h1>
+      <svg viewBox="0 0 400 30" aria-hidden="true"><path pathLength="1" d="M6 20C70 6 130 28 200 16S320 6 394 14"/></svg>
+      <p class="lb-sub">Type big, draw on it, and chat. Make a room or join one with a code.</p>
+    </div>
+    <div class="lb-form">
+      <label class="lb-label" for="lbName">Your name</label>
+      <input id="lbName" class="lb-input" maxlength="20" placeholder="What should people call you?" autocomplete="off" spellcheck="false">
+      <button id="lbCreate" class="lb-btn pri">Create room</button>
+      <div class="lb-or">or join one</div>
+      <div class="lb-join">
+        <input id="lbCode" class="lb-input" maxlength="12" inputmode="numeric" placeholder="Room code" aria-label="Room code" autocomplete="off" spellcheck="false">
+        <button id="lbGo" class="lb-btn">Join</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="enter" aria-hidden="true"><i class="t"></i><i class="btm"></i><div class="mid"><small id="enterMsg"></small><b id="enterCode"></b><em></em></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -218,17 +327,15 @@
   // ---- settings you can change ----
   var SUPABASE_URL = 'https://mcvxkapmzacppcemyzjw.supabase.co';
   var SUPABASE_KEY = 'sb_publishable_X76AclHeVck8Kx9OIiniEw_CCdqBvhQ';   // publishable key (safe to be public)
-  var SECRET = 'tutor777';        // type this on the student screen to become the teacher
-  var MAX = 600;                  // max characters per side
+  var MAX = 600;                  // max characters on the big text
 
   function $(id) { return document.getElementById(id); }
-  var b = document.body, topP = $('top'), botP = $('bottom'), statusEl = $('status'), joinEl = $('join');
+  var b = document.body, topP = $('top'), botP = $('bottom'), statusEl = $('status');
   var role = null, color = 'white', timer, guardTimer, extra = '', myCode = '';
-  var sb = null, ch = null, subscribed = false, teachers = 0, students = 0, studentNames = [], studentList = [];
-  var chatEl = $('chat'), nmEl = $('nm'), lastChat = 0, guest = 'guest' + Math.floor(100 + Math.random() * 900);
-  try { nmEl.value = localStorage.getItem('ts-name') || ''; } catch (e) {}
+  var sb = null, ch = null, subscribed = false, hosts = 0, members = 0, memberList = [];
+  var chatEl = $('chat'), lastChat = 0, guest = 'guest' + Math.floor(100 + Math.random() * 900), myName = '';
 
-  function currentName() { return (nmEl.value.trim() || guest).slice(0, 20); }
+  function currentName() { return myName || guest; }
   function hue(str) { var h = 0, i; for (i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 360; return h; }
   function addChat(name, text) {
     name = String(name || 'guest').slice(0, 20); text = String(text || '').slice(0, 200);
@@ -288,33 +395,30 @@
   function leave() {
     clearTimeout(guardTimer);
     if (ch && sb) { try { sb.removeChannel(ch); } catch (e) {} }
-    ch = null; subscribed = false; teachers = 0; students = 0;
-    b.classList.remove('joined');
+    ch = null; subscribed = false; hosts = 0; members = 0;
   }
   function people() {
     if (!ch) return;
-    var st = ch.presenceState(), t = 0, s = 0, names = [], list = [];
+    var st = ch.presenceState(), h = 0, m = 0, names = [], list = [];
     Object.keys(st).forEach(function (k) {
       st[k].forEach(function (p) {
-        if (p.role === 'teacher') t++;
-        else if (p.role === 'student') { s++; if (p.name) names.push(String(p.name).slice(0, 20)); list.push({ cid: String(p.cid || '').slice(0, 40), name: String(p.name || '').slice(0, 20) }); }
+        if (p.name) names.push(String(p.name).slice(0, 20));
+        if (p.role === 'host') h++;
+        else if (p.role === 'member') { m++; list.push({ cid: String(p.cid || '').slice(0, 40), name: String(p.name || '').slice(0, 20) }); }
       });
     });
-    teachers = t; students = s; studentNames = names; studentList = list;
-    if (role === 'teacher') renderPerm();
-    if (role === 'teacher') teacherStatus();
-    else if (subscribed) setStatus(teachers ? 'connected' : 'waiting for teacher');
+    hosts = h; members = m; memberList = list;
+    $('room').title = 'Copy invite link' + (names.length ? ' \u00b7 ' + names.slice(0, 8).join(', ') + (names.length > 8 ? ' +' + (names.length - 8) : '') : '');
+    if (role === 'host') renderPerm();
+    updateRoom();
   }
-  function teacherStatus() {
-    if (role !== 'teacher') return;
-    var who = 'waiting for student';
-    if (students) {
-      who = studentNames.length
-        ? studentNames.slice(0, 4).join(', ') + (studentNames.length > 4 ? ' +' + (studentNames.length - 4) : '')
-        : students + (students === 1 ? ' student' : ' students');
-    }
-    setStatus('code ' + myCode + ' \u00b7 ' + who);
+  function updateRoom() {
+    var total = hosts + members;
+    $('roomPeople').textContent = total ? String(total) : '';
+    if (role === 'member' && subscribed && !hosts) setStatus('waiting for the host');
+    else if (extra === 'waiting for the host' || extra === 'connecting') setStatus('');
   }
+  function resetStatus() { setStatus(''); updateRoom(); }
   function connect(code, r) {
     if (!window.supabase || !window.supabase.createClient) { setStatus('could not load Supabase (check internet)'); return; }
     if (SUPABASE_URL.indexOf('PASTE') === 0) { setStatus('add your Supabase project URL at the top of index.html'); return; }
@@ -333,9 +437,9 @@
       if (status === 'SUBSCRIBED') {
         clearTimeout(guardTimer);
         subscribed = true;
-        c.track({ role: r, cid: cid, name: r === 'student' ? currentName() : '' });
-        if (r === 'student') { b.classList.add('joined'); sendAll({ t: 'hello' }); setStatus('waiting for teacher'); }
-        else teacherStatus();
+        c.track({ role: r, cid: cid, name: currentName() });
+        if (r === 'member') sendAll({ t: 'hello' });
+        setStatus('');
         people();
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
         subscribed = false;
@@ -346,24 +450,24 @@
 
   function onMsg(d) {
     if (!d || typeof d !== 'object') return;
-    if (role === 'teacher') {
+    if (role === 'host') {
       if (d.t === 'chat') addChat(d.name, d.text);
       else if (d.t === 'hello') { sendAll(topState()); sendPerm(); sendAll({ t: 'drawAll', shapes: shapes }); }
       else if (d.t === 'shape') acceptShape(d);
       else if (d.t === 'undo') acceptUndo(d);
-    } else if (role === 'student') onStudentData(d);
+    } else if (role === 'member') onMemberData(d);
   }
 
   // ---------- drawing ----------
   var cv = $('draw'), cx = cv.getContext('2d');
-  var shapes = [], cur = null, drawing = false, penColor = '#ff2b2b', penSize = 3, lastSend = 0;
+  var shapes = [], cur = null, drawing = false, penColor = '#ff2b2b', penSize = 3, penStyle = 'pen', smoothOn = true, lastSend = 0;
   var cid = '';
   try { cid = localStorage.getItem('ts-cid') || ''; } catch (e) {}
   if (!cid) {
     cid = (Math.random().toString(36) + '000000').slice(2, 10);
     try { localStorage.setItem('ts-cid', cid); } catch (e) {}
   }
-  var allowedSet = {}, allowAll = false, myAllowed = false, teacherCid = '', shapeN = 0;
+  var allowedSet = {}, allowAll = false, myAllowed = false, hostCid = '', shapeN = 0;
 
   function resize() {
     var d = window.devicePixelRatio || 1;
@@ -374,14 +478,57 @@
     cx.clearRect(0, 0, cv.width, cv.height);
     for (var i = 0; i < shapes.length; i++) drawShape(shapes[i]);
   }
+  var STYLES = ['pen', 'marker', 'highlighter', 'water', 'eraser'];
+  function rng(str) {
+    var h = 1779033703 ^ str.length, i;
+    for (i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+    var a = h >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function trace(pts, smooth) {
+    var i, n = pts.length;
+    cx.beginPath(); cx.moveTo(pts[0][0], pts[0][1]);
+    if (smooth && n > 2) {
+      for (i = 1; i < n - 1; i++) cx.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2);
+      cx.lineTo(pts[n - 1][0], pts[n - 1][1]);
+    } else {
+      for (i = 1; i < n; i++) cx.lineTo(pts[i][0], pts[i][1]);
+      if (n === 1) cx.lineTo(pts[0][0] + 0.1, pts[0][1]);
+    }
+  }
   function drawShape(s) {
     if (!s || !s.p || !s.p.length) return;
-    var w = cv.width, h = cv.height, lw = Math.max(2, Math.min(w, h) * (s.w || 0.007)), p = s.p, i;
-    cx.strokeStyle = s.c; cx.lineWidth = lw; cx.lineCap = 'round'; cx.lineJoin = 'round';
-    cx.beginPath(); cx.moveTo(p[0][0] * w, p[0][1] * h);
-    if (p.length === 1) cx.lineTo(p[0][0] * w + 0.1, p[0][1] * h);
-    for (i = 1; i < p.length; i++) cx.lineTo(p[i][0] * w, p[i][1] * h);
-    cx.stroke();
+    var w = cv.width, h = cv.height, lw = Math.max(2, Math.min(w, h) * (s.w || 0.007)), i, k = s.k, sm = !!s.sm;
+    var pts = [];
+    for (i = 0; i < s.p.length; i++) pts.push([s.p[i][0] * w, s.p[i][1] * h]);
+    cx.save();
+    cx.strokeStyle = s.c; cx.lineCap = 'round'; cx.lineJoin = 'round';
+    if (k === 'eraser') {   // rubs out the drawing only; the text underneath is a separate layer
+      cx.globalCompositeOperation = 'destination-out'; cx.strokeStyle = '#000'; cx.lineWidth = lw * 4; trace(pts, sm); cx.stroke();
+    } else if (k === 'marker') {
+      cx.globalAlpha = 0.9; cx.lineWidth = lw * 1.7; trace(pts, sm); cx.stroke();
+      cx.globalAlpha = 0.22; cx.lineWidth = lw * 2.0; trace(pts, sm); cx.stroke();
+    } else if (k === 'highlighter') {
+      cx.globalAlpha = 0.38; cx.lineWidth = lw * 4.2; cx.lineCap = 'square'; cx.lineJoin = 'bevel'; trace(pts, sm); cx.stroke();
+    } else if (k === 'water') {
+      var r = rng(s.id || 'x'), passes = [[3.4, 0.10], [2.6, 0.13], [1.9, 0.17], [1.2, 0.23]], pr;
+      for (i = 0; i < passes.length; i++) {
+        pr = passes[i];
+        cx.save();
+        cx.translate((r() - 0.5) * lw * 1.1, (r() - 0.5) * lw * 1.1);
+        cx.globalAlpha = pr[1]; cx.lineWidth = lw * pr[0]; trace(pts, sm); cx.stroke();
+        cx.restore();
+      }
+      cx.globalAlpha = 0.3; cx.lineWidth = lw * 0.55; trace(pts, sm); cx.stroke();
+    } else {
+      cx.lineWidth = lw; trace(pts, sm); cx.stroke();
+    }
+    cx.restore();
   }
   function cleanShape(s) {
     if (!s || !Array.isArray(s.p)) return null;
@@ -391,7 +538,7 @@
       if (Array.isArray(q) && isFinite(q[0]) && isFinite(q[1])) pts.push([Math.max(0, Math.min(1, +q[0])), Math.max(0, Math.min(1, +q[1]))]);
     }
     if (!pts.length) return null;
-    return { id: String(s.id || '').slice(0, 40), by: String(s.by || '').slice(0, 40), k: 'pen', w: Math.max(0.0015, Math.min(0.03, +s.w || 0.007)), c: /^#[0-9a-f]{6}$/i.test(s.c) ? s.c : '#ff2b2b', p: pts };
+    return { id: String(s.id || '').slice(0, 40), by: String(s.by || '').slice(0, 40), k: STYLES.indexOf(s.k) > -1 ? s.k : 'pen', sm: s.sm ? 1 : 0, w: Math.max(0.0015, Math.min(0.03, +s.w || 0.007)), c: /^#[0-9a-f]{6}$/i.test(s.c) ? s.c : '#ff2b2b', p: pts };
   }
   function pushShape(force) {
     var now = Date.now();
@@ -417,13 +564,13 @@
       }
     }
   }
-  function clearDrawing() { if (role !== 'teacher') return; shapes = []; render(); sendDrawAll(); }
-  function canDraw() { return role === 'teacher' || myAllowed; }
+  function clearDrawing() { if (role !== 'host') return; shapes = []; render(); sendDrawAll(); }
+  function canDraw() { return role === 'host' || myAllowed; }
   function trusted(c) {
     c = String(c || '');
     if (!c || c === cid) return false;
     if (allowAll || allowedSet[c] === true) return true;
-    return role === 'student' && c === teacherCid;
+    return role === 'member' && c === hostCid;
   }
   function upsert(sh) {
     for (var i = shapes.length - 1; i >= 0; i--) { if (shapes[i].id && shapes[i].id === sh.id) { shapes[i] = sh; return; } }
@@ -445,10 +592,10 @@
   }
   function sendPerm() {
     var arr = Object.keys(allowedSet).filter(function (k) { return allowedSet[k]; });
-    sendAll({ t: 'perm', teacher: cid, all: allowAll, allowed: arr });
+    sendAll({ t: 'perm', host: cid, all: allowAll, allowed: arr });
   }
   function applyPerm(d) {
-    teacherCid = String(d.teacher || '').slice(0, 40);
+    hostCid = String(d.host || '').slice(0, 40);
     allowAll = !!d.all;
     allowedSet = {};
     (Array.isArray(d.allowed) ? d.allowed.slice(0, 200) : []).forEach(function (c) { allowedSet[String(c).slice(0, 40)] = true; });
@@ -462,35 +609,67 @@
     var box = $('permList');
     while (box.firstChild) box.removeChild(box.firstChild);
     $('permAll').checked = allowAll;
-    if (!studentList.length) { box.textContent = 'no students yet'; return; }
-    studentList.forEach(function (st) {
-      var lab = document.createElement('label'), cb = document.createElement('input'), sp = document.createElement('span');
-      cb.type = 'checkbox';
+    $('permCount').textContent = memberList.length ? String(memberList.length) : '';
+    if (!memberList.length) {
+      var em = document.createElement('div'); em.className = 'pempty';
+      em.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><b>Nobody else yet</b><span>They show up here once they join</span>';
+      box.appendChild(em);
+      return;
+    }
+    memberList.forEach(function (st) {
+      var nm = st.name || 'guest';
+      var row = document.createElement('label'), av = document.createElement('span'), nn = document.createElement('span'),
+          sw = document.createElement('span'), cb = document.createElement('input'), tr = document.createElement('i');
+      row.className = 'prow' + (allowAll ? ' dim' : '');
+      av.className = 'av'; av.textContent = nm.charAt(0); av.style.background = 'hsl(' + hue(nm.toLowerCase()) + ',55%,42%)';
+      nn.className = 'pn'; nn.textContent = nm;
+      sw.className = 'sw'; cb.type = 'checkbox';
       cb.checked = allowAll || allowedSet[st.cid] === true;
       cb.disabled = allowAll;
       cb.onchange = function () { allowedSet[st.cid] = cb.checked; sendPerm(); };
-      sp.textContent = st.name || 'guest';
-      lab.appendChild(cb); lab.appendChild(sp); box.appendChild(lab);
+      sw.appendChild(cb); sw.appendChild(tr);
+      row.appendChild(av); row.appendChild(nn); row.appendChild(sw); box.appendChild(row);
     });
+  }
+  function placePerm() {
+    var pm = $('perm'), r = $('bp').getBoundingClientRect(), pw = pm.offsetWidth;
+    pm.style.left = Math.max(12, Math.min(r.left, innerWidth - pw - 12)) + 'px';
+    pm.style.top = (r.bottom + 10) + 'px';
   }
   function pt(e) { return [Math.max(0, Math.min(1, e.clientX / innerWidth)), Math.max(0, Math.min(1, e.clientY / innerHeight))]; }
 
+  var sx = 0, sy = 0, lastRaw = null;
   cv.addEventListener('pointerdown', function (e) {
     if (!canDraw() || !drawing) return;
     try { cv.setPointerCapture(e.pointerId); } catch (x) {}
-    var p = pt(e);
-    cur = { id: cid + '-' + (++shapeN).toString(36) + Date.now().toString(36), by: cid, k: 'pen', w: penSize * 0.0023, c: penColor, p: [p] };
+    var p = pt(e); sx = p[0]; sy = p[1]; lastRaw = p;
+    cur = { id: cid + '-' + (++shapeN).toString(36) + Date.now().toString(36), by: cid, k: penStyle, sm: smoothOn ? 1 : 0, w: penSize * 0.0023, c: penColor, p: [p] };
     shapes.push(cur); render(); pushShape(true);
   });
   cv.addEventListener('pointermove', function (e) {
     if (!cur) return;
-    var p = pt(e);
-    var l = cur.p[cur.p.length - 1];
-    if (Math.abs(p[0] - l[0]) + Math.abs(p[1] - l[1]) < 0.002 || cur.p.length >= 1500) return;
-    cur.p.push(p);
-    render(); pushShape(false);
+    var evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [], j, p, l, changed = false, min = cur.sm ? 0.0012 : 0.002;
+    if (!evs.length) evs = [e];
+    for (j = 0; j < evs.length; j++) {
+      p = pt(evs[j]); lastRaw = p;
+      if (cur.sm) { sx += (p[0] - sx) * 0.38; sy += (p[1] - sy) * 0.38; p = [sx, sy]; }   // stabiliser: the line follows the pen smoothly
+      l = cur.p[cur.p.length - 1];
+      if (Math.abs(p[0] - l[0]) + Math.abs(p[1] - l[1]) < min || cur.p.length >= 1500) continue;
+      cur.p.push(p); changed = true;
+    }
+    if (changed) { render(); pushShape(false); }
   });
-  function endStroke() { if (!cur) return; pushShape(true); cur = null; }
+  function endStroke() {
+    if (!cur) return;
+    if (cur.sm && lastRaw) {   // let the smoothed line catch up with where the pen actually stopped
+      var l = cur.p[cur.p.length - 1], t, q;
+      if (Math.abs(lastRaw[0] - l[0]) + Math.abs(lastRaw[1] - l[1]) > 0.0012) {
+        for (t = 0.5; t <= 1; t += 0.5) { q = [l[0] + (lastRaw[0] - l[0]) * t, l[1] + (lastRaw[1] - l[1]) * t]; cur.p.push(q); }
+        render();
+      }
+    }
+    pushShape(true); cur = null;
+  }
   cv.addEventListener('pointerup', endStroke);
   cv.addEventListener('pointercancel', endStroke);
   window.addEventListener('resize', resize);
@@ -555,27 +734,18 @@
   }
   function sendScare() {
     if (!armed) { $('file').click(); return; }
-    if (!students) { setStatus('no student connected'); setTimeout(teacherStatus, 1500); return; }
+    if (!members) { setStatus('nobody else is in the room'); setTimeout(resetStatus, 1800); return; }
     sendAll({ t: 'image', src: armed, secs: +$('secs').value, sound: $('snd').checked });
-    setStatus('sent'); setTimeout(teacherStatus, 1500);
+    setStatus('sent'); setTimeout(resetStatus, 1500);
   }
 
-  // ---------- teacher side ----------
+  // ---------- room ----------
   function topState() { return { t: 'top', text: clip(topP.innerText), color: color }; }
-  function broadcast() { if (role === 'teacher') sendAll(topState()); }
+  function broadcast() { if (role === 'host') sendAll(topState()); }
   function randCode() { return String(Math.floor(10000 + Math.random() * 90000)); }
-  function startTeacher() {
-    var code = '';
-    try { code = localStorage.getItem('ts-code') || ''; } catch (e) {}
-    if (!code) code = randCode();
-    try { localStorage.setItem('ts-code', code); } catch (e) {}
-    myCode = code;
-    connect(code, 'teacher');
-  }
 
-  // ---------- student side ----------
   function sendChat() {
-    if (role !== 'student') return;
+    if (!role) return;
     var text = botP.innerText.replace(/\s+/g, ' ').trim().slice(0, 200);
     if (!text) return;
     if (!subscribed) { setStatus('not connected yet'); return; }
@@ -585,7 +755,7 @@
     addChat(name, text);
     botP.textContent = '';
   }
-  function onStudentData(d) {
+  function onMemberData(d) {
     var i, s, list;
     if (d.t === 'top') { renderTop(d.text); applyColor(d.color); }
     else if (d.t === 'drawAll' && Array.isArray(d.shapes)) {
@@ -599,35 +769,102 @@
     else if (d.t === 'clearchat') clearChat();
     else if (d.t === 'image') showScare(d.src, d.secs, !!d.sound);
   }
-  function joinStudent(code) {
-    code = String(code || '').trim();
-    if (!code || role !== 'student') return;
-    connect(code, 'student');
+
+  function enterRoom(r, code) {
+    role = r; myCode = String(code).trim();
+    b.classList.remove('lobby'); b.classList.add('inroom'); b.classList.toggle('host', r === 'host');
+    setEditable(topP, r === 'host'); setEditable(botP, true);
+    topP.setAttribute('data-ph', r === 'host' ? 'type here' : '');
+    botP.setAttribute('data-ph', 'message');
+    shapes = []; render(); clearChat(); applyColor('white');
+    allowedSet = {}; allowAll = false; myAllowed = false; hostCid = ''; b.classList.remove('candraw'); setDraw(false);
+    shownTop = ''; topBirth = []; topP.textContent = ''; botP.textContent = '';
+    $('scare').classList.remove('on');
+    $('roomCode').textContent = myCode; $('roomPeople').textContent = '';
+    try { history.replaceState(null, '', '#' + myCode); } catch (e) {}
+    connect(myCode, r);
+    if (r === 'host') topP.focus(); else botP.focus();
+    peek();
   }
 
-  // ---------- roles ----------
-  function setRole(r) {
-    role = r;
-    b.classList.toggle('teacher', role === 'teacher');
-    setEditable(topP, role === 'teacher');
-    setEditable(botP, role === 'student');
-    topP.setAttribute('data-ph', role === 'teacher' ? 'type here' : '');
-    botP.setAttribute('data-ph', role === 'teacher' ? '' : 'type here');
-    if (role === 'teacher') {
-      leave();
-      shapes = []; render(); clearChat();
-      topP.textContent = shownTop; topBirth = [];
-      botP.textContent = '';
-      $('scare').classList.remove('on');
-      topP.focus();
-      startTeacher();
-    } else {
-      setStatus('enter code (top left)');
-      var h = location.hash.replace('#', '');
-      if (h) { joinEl.value = h; joinStudent(h); }
-      else botP.focus();
-    }
+  // ---------- entry screen ----------
+  var lbName = $('lbName'), lbCode = $('lbCode'), entering = false;
+  // an invite link makes Join the main button
+  function invited(on) { $('lbGo').classList.toggle('pri', on); $('lbCreate').classList.toggle('pri', !on); }
+  function transition(r, code) {
+    if (entering) return;
+    entering = true;
+    var el = $('enter');
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    $('enterMsg').textContent = r === 'host' ? 'Opening your room' : 'Joining room';
+    $('enterCode').textContent = code;
+    el.classList.add('on'); void el.offsetWidth; el.classList.add('shut');
+    setTimeout(function () { enterRoom(r, code); }, 500);
+    setTimeout(function () { el.classList.remove('shut'); b.classList.add('arrive'); peek(); }, 1400);
+    setTimeout(function () { el.classList.remove('on'); entering = false; }, 1900);
+    setTimeout(function () { b.classList.remove('arrive'); }, 2300);
   }
+  function saveName() {
+    var n = lbName.value.trim().slice(0, 20);
+    myName = n || guest;
+    try { localStorage.setItem('ts-name', n); } catch (e) {}
+  }
+  function shake(el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+  function goCreate() {
+    saveName();
+    var code = '';
+    try { code = localStorage.getItem('ts-code') || ''; } catch (e) {}
+    if (!code) code = randCode();
+    try { localStorage.setItem('ts-code', code); } catch (e) {}
+    transition('host', code);
+  }
+  function goJoin() {
+    var c = lbCode.value.trim();
+    if (!c) { shake(lbCode); lbCode.focus(); return; }
+    saveName();
+    transition('member', c);
+  }
+  function showLobby() {
+    leave(); role = null; members = 0; hosts = 0; memberList = [];
+    b.classList.remove('arrive', 'host', 'inroom', 'pin', 'show', 'permopen', 'candraw', 'drawing', 'hidebar');
+    b.classList.add('lobby');
+    setDraw(false); applyColor('white'); $('scare').classList.remove('on'); setStatus('');
+    try { lbName.value = localStorage.getItem('ts-name') || ''; } catch (e) {}
+    var h = location.hash.replace('#', '').trim();
+    lbCode.value = h; invited(!!h);
+    setTimeout(function () { (lbName.value && h ? $('lbGo') : lbName).focus(); }, 120);
+  }
+  window.addEventListener('hashchange', function () {
+    if (role) return;
+    var h = location.hash.replace('#', '').trim();
+    if (h) { lbCode.value = h; invited(true); }
+  });
+  $('lbCreate').onclick = goCreate;
+  $('lbGo').onclick = goJoin;
+  lbCode.addEventListener('keydown', function (e) { if (e.key === 'Enter') goJoin(); });
+  lbName.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    if (lbCode.value.trim()) goJoin(); else goCreate();
+  });
+
+  function copyText(t) {
+    function fallback() {
+      var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (x) {}
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(fallback); else fallback();
+  }
+  $('room').onclick = function () {
+    copyText(location.href.split('#')[0] + '#' + myCode);
+    var rc = $('roomCode'); rc.textContent = 'Link copied';
+    setTimeout(function () { rc.textContent = myCode; }, 1300);
+  };
+  $('bl').onclick = function () {
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    showLobby();
+  };
 
   function onInput(el) {
     return function () {
@@ -638,25 +875,15 @@
         var r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
         var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
       }
-      if (role === 'teacher') broadcast();
+      if (el === topP && role === 'host') broadcast();
     };
   }
   topP.addEventListener('input', onInput(topP));
-  $('topWrap').addEventListener('click', function () { if (role === 'teacher' && !drawing) topP.focus(); });
+  $('topWrap').addEventListener('click', function () { if (role === 'host' && !drawing) topP.focus(); });
   botP.addEventListener('input', onInput(botP));
   botP.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); sendChat(); }
   });
-  nmEl.addEventListener('input', function () {
-    try { localStorage.setItem('ts-name', nmEl.value.trim()); } catch (e) {}
-    if (ch && subscribed && role === 'student') { try { ch.track({ role: 'student', cid: cid, name: currentName() }); } catch (e) {} }
-  });
-  nmEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') botP.focus(); });
-
-  joinEl.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') { joinStudent(joinEl.value); botP.focus(); }
-  });
-
   function fs() {
     if (document.fullscreenElement) document.exitFullscreen();
     else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
@@ -681,7 +908,23 @@
   $('sz').oninput = function () { penSize = +this.value; $('szv').textContent = this.value; };
   $('col').oninput = function () { penColor = this.value; };
   $('bz').onclick = undo;
-  $('bp').onclick = function () { b.classList.toggle('permopen'); renderPerm(); };
+  $('bp').onclick = function () { b.classList.toggle('permopen'); renderPerm(); if (b.classList.contains('permopen')) placePerm(); };
+  document.addEventListener('pointerdown', function (e) {
+    if (!b.classList.contains('permopen')) return;
+    if (e.target.closest && e.target.closest('#perm, #bp')) return;
+    b.classList.remove('permopen');
+  }, true);
+  function setStyle(k) {
+    penStyle = k;
+    Array.prototype.forEach.call($('styles').children, function (x) { x.classList.toggle('on', x.getAttribute('data-k') === k); });
+  }
+  $('styles').onclick = function (e) {
+    var bt = e.target.closest ? e.target.closest('button[data-k]') : null;
+    if (!bt) return;
+    setStyle(bt.getAttribute('data-k'));
+    if (penStyle === 'eraser') setDraw(true);
+  };
+  $('bm').onclick = function () { smoothOn = !smoothOn; this.classList.toggle('on', smoothOn); };
   $('permAll').onchange = function () { allowAll = this.checked; sendPerm(); renderPerm(); };
   $('bn').onclick = function () { clearChat(); sendAll({ t: 'clearchat' }); };
   $('bx').onclick = clearDrawing;
@@ -701,36 +944,23 @@
     if (!b.classList.contains('hidebar') && (!drawing || e.clientY < 140)) peek();
   });
 
-  // secret code: type it anywhere on the student screen to switch to teacher mode
-  var buf = '';
-  document.addEventListener('keydown', function (e) {
-    if (role !== 'student' || e.key.length !== 1) return;
-    buf = (buf + e.key).slice(-SECRET.length);
-    if (buf === SECRET) {
-      buf = '';
-      botP.textContent = '';
-      joinEl.value = '';
-      setRole('teacher');
-    }
-  });
-
   document.addEventListener('keydown', function (e) {
     if (!role) return;
     if (e.key === 'Escape' && drawing) { setDraw(false); return; }
     var a = document.activeElement;
-    if (a === topP || a === botP || a === joinEl || a === nmEl) return; // never hijack letters while typing
+    if (a === topP || a === botP) return; // never hijack letters while typing
     var k = e.key.toLowerCase();
-    if (role === 'teacher' && k === 'w') { applyColor('white'); broadcast(); }
-    else if (role === 'teacher' && k === 'b') { applyColor('black'); broadcast(); }
+    if (role === 'host' && k === 'w') { applyColor('white'); broadcast(); }
+    else if (role === 'host' && k === 'b') { applyColor('black'); broadcast(); }
     else if (canDraw() && k === 'd') setDraw(!drawing);
     else if (canDraw() && k === 'z') undo();
+    else if (canDraw() && k === 'e' && !e.ctrlKey && !e.metaKey) { setStyle('eraser'); setDraw(true); }
     else if (k === 'f') fs();
     else if (k === 'h') { b.classList.remove('pin'); b.classList.toggle('hidebar'); }
   });
 
   resize();
-  setRole('student');
-  peek();
+  showLobby();
 })();
 </script>
 </body>
