@@ -19,10 +19,13 @@
   #topWrap { display:flex; align-items:center; justify-content:center; }
   #top { max-width:100%; min-width:2px; min-height:1.25em; text-align:center; outline:none;
     white-space:pre-wrap; word-break:break-word; }
-  #bottom { position:fixed; left:50%; bottom:calc(7vh + env(safe-area-inset-bottom, 0px));
-    transform:translateX(-50%); width:70%; flex:none; min-height:2em; max-height:22vh;
-    padding:6px 12px; font-size:max(18px, 2.2vw); text-align:center; }
-  body.host #bottom { display:none; }
+  #bottom { position:fixed; left:50%; bottom:calc(7vh + var(--kb, 0px) + env(safe-area-inset-bottom, 0px)); z-index:4;
+    transform:translateX(-50%); width:min(720px, 70%); display:none; gap:8px; align-items:center; margin:0; }
+  body.inroom:not(.host) #bottom { display:flex; }
+  #msg { flex:1; min-width:0; height:46px; box-sizing:border-box; padding:0 18px; border-radius:999px; border:1px solid var(--chatline);
+    background:var(--chatbg); color:inherit; font:inherit; font-size:max(16px, 1.3vw); outline:none; }
+  #msg:focus { border-color:var(--muted); }
+  #send { height:46px; flex:none; padding:0 20px; border:0; border-radius:999px; background:#d02a2a; color:#fff; font:inherit; font-size:15px; font-weight:700; cursor:pointer; }
   .pane:empty::before, #top:empty::before { content:attr(data-ph); opacity:.3; }
 
   #draw { position:fixed; inset:0; width:100%; height:100%; z-index:3; pointer-events:none; }
@@ -188,6 +191,50 @@
   body.arrive #topWrap { animation:arrive .8s cubic-bezier(.2,.9,.25,1) both; }
   @keyframes arrive { from { opacity:0; transform:scale(.86); filter:blur(10px); } to { opacity:1; transform:none; filter:blur(0); } }
 
+  /* text boxes the host can place anywhere */
+  #boxes { position:fixed; inset:0; z-index:3; pointer-events:none; }
+  .box { position:absolute; line-height:1.2; }
+  .box .tx { min-height:1.2em; padding:4px 8px; outline:none; white-space:pre-wrap; overflow-wrap:anywhere; border:2px dashed transparent; border-radius:8px; }
+  body.host:not(.drawing) .box { pointer-events:auto; }
+  body.host:not(.drawing) .box:hover .tx, body.host:not(.drawing) .box:focus-within .tx { border-color:#d02a2a; }
+  body.host .box .tx:empty::before { content:'text'; opacity:.3; }
+  .box button { position:absolute; display:none; place-items:center; width:30px; height:30px; padding:0; border:0; border-radius:50%;
+    background:#d02a2a; color:#fff; font:700 15px/1 system-ui, sans-serif; touch-action:none; }
+  body.host:not(.drawing) .box:hover button, body.host:not(.drawing) .box:focus-within button { display:grid; }
+  .box .mv { left:-15px; top:-15px; cursor:move; }
+  .box .rm { right:-15px; top:-15px; cursor:pointer; }
+  .box .rs { right:-15px; bottom:-15px; cursor:nwse-resize; }
+  .box .wd { right:-15px; top:calc(50% - 15px); cursor:ew-resize; }
+  body.lobby #boxes, body.lobby #layers { display:none !important; }
+
+  #layers { position:fixed; right:12px; top:150px; z-index:6; display:none; width:250px; max-height:min(55vh, 420px); overflow:auto; box-sizing:border-box;
+    padding:10px; border-radius:16px; background:rgba(18,18,18,.92); color:#fff; font-size:14px; border:1px solid rgba(255,255,255,.12); }
+  body.layersopen:not(.hidebar) #layers { display:block; animation:pop .22s cubic-bezier(.2,.9,.3,1.2); }
+  #layers button { border:0; border-radius:8px; background:transparent; color:#fff; font:inherit; font-size:13px; cursor:pointer; padding:6px 7px; }
+  #layers button:hover { background:rgba(255,255,255,.14); }
+  #layers button:disabled { opacity:.25; cursor:default; }
+  #layers .lrow { display:flex; align-items:center; gap:2px; border-radius:10px; margin-top:4px; background:rgba(255,255,255,.05); }
+  #layers .lrow.on { background:#a82323; }
+  #layers .lname { flex:1; text-align:left; }
+  #layers .lrow.off .lname { opacity:.45; text-decoration:line-through; }
+  #layers .ladd { width:100%; margin-top:8px; background:rgba(255,255,255,.12); }
+  body:not(.host) #layers .honly { display:none; }
+
+  /* who is in the room */
+  #who { position:fixed; right:12px; bottom:calc(12px + env(safe-area-inset-bottom, 0px)); z-index:7; display:flex; flex-direction:column-reverse; align-items:flex-end; gap:8px; font-size:14px; }
+  #whoBtn { display:flex; align-items:center; gap:8px; height:36px; padding:0 14px; border-radius:999px; border:1px solid rgba(255,255,255,.14);
+    background:rgba(18,18,18,.88); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  #whoBtn i { width:8px; height:8px; border-radius:50%; background:#35c46a; }
+  #whoBtn.off i { background:#888; }
+  #whoList { display:none; width:230px; max-height:min(45vh, 360px); overflow:auto; box-sizing:border-box; padding:8px; border-radius:16px;
+    background:rgba(18,18,18,.92); color:#fff; border:1px solid rgba(255,255,255,.12); }
+  body.whoopen #whoList { display:block; animation:pop .22s cubic-bezier(.2,.9,.3,1.2); }
+  #whoList .u { display:flex; align-items:center; gap:10px; padding:6px; }
+  #whoList .av { width:26px; height:26px; flex:none; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:700; text-transform:uppercase; }
+  #whoList .n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #whoList .t { font-size:12px; color:rgba(255,255,255,.55); }
+  body.lobby #who { display:none; }
+
   /* chat: Twitch-style feed, newest at the bottom, old lines fade out at the top */
   #chat { position:fixed; left:12px; bottom:calc(20vh + env(safe-area-inset-bottom, 0px));
     width:clamp(260px, 30vw, 560px); max-height:46vh; z-index:4; pointer-events:none;
@@ -204,7 +251,7 @@
   @keyframes chatin { from { opacity:0; transform:translate(-14px, 8px) scale(.97); } to { opacity:1; transform:none; } }
   @keyframes chatflash { from { background-color:rgba(128,128,128,.28); } to { background-color:rgba(128,128,128,0); } }
 
-  #status { position:fixed; right:12px; bottom:calc(8px + env(safe-area-inset-bottom, 0px));
+  #status { position:fixed; right:12px; bottom:calc(56px + env(safe-area-inset-bottom, 0px));
     font-size:12px; opacity:.45; pointer-events:none; z-index:5; }
 
   /* text coming in: each new character rises + unblurs */
@@ -236,8 +283,13 @@
     #bar .seg button { height:30px; }
     #bar .sel { padding:0 8px; }
     #perm { width:min(280px, calc(100vw - 24px)); }
-    #bottom { width:92%; font-size:16px; }
-    #chat { left:8px; right:8px; width:auto; max-height:38vh; bottom:calc(31vh + env(safe-area-inset-bottom, 0px)); border-radius:10px; }
+    #bar { padding-top:calc(52px + env(safe-area-inset-top, 0px)); }
+    #who { top:calc(8px + env(safe-area-inset-top, 0px)); bottom:auto; left:8px; right:auto; flex-direction:column; align-items:flex-start; }
+    #whoBtn { height:30px; padding:0 12px; font-size:13px; }
+    #status { bottom:calc(64px + var(--kb, 0px) + env(safe-area-inset-bottom, 0px)); }
+    #bottom { width:calc(100% - 16px); bottom:calc(12px + var(--kb, 0px) + env(safe-area-inset-bottom, 0px)); }
+    #msg { font-size:16px; }
+    #chat { left:8px; right:8px; width:auto; max-height:38vh; bottom:calc(72px + var(--kb, 0px) + env(safe-area-inset-bottom, 0px)); border-radius:10px; }
     #chat .line { font-size:14px; padding:2px 10px; line-height:1.35; }
   }
 </style>
@@ -246,13 +298,16 @@
 
 <div id="screen">
   <div class="pane" id="topWrap"><div id="top" spellcheck="false"></div></div>
-  <div class="pane" id="bottom" spellcheck="false"></div>
 </div>
+
+<form id="bottom" autocomplete="off"><input id="msg" maxlength="200" placeholder="message" aria-label="Message" enterkeyhint="send"><button id="send" type="submit">Send</button></form>
 
 <canvas id="draw"></canvas>
 <div id="scare"><img id="scareImg" alt=""></div>
 
+<div id="boxes"></div>
 <div id="chat"></div>
+<div id="layers"></div>
 <input type="file" id="file" accept="image/*" hidden>
 
 <div id="bar">
@@ -261,6 +316,7 @@
   <button class="honly" id="bw" title="White (W)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span class="lbl">White</span><kbd>W</kbd></button>
   <button class="honly" id="bb" title="Black (B)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span class="lbl">Black</span><kbd>B</kbd></button>
   <button class="honly" id="bc" title="Clear text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg><span class="lbl">Clear text</span></button>
+  <button class="honly" id="bt" title="Add text box (T)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V4h16v3M12 4v16M9 20h6"/></svg><span class="lbl">Text box</span><kbd>T</kbd></button>
   <span class="sep honly"></span>
   <button class="donly" id="bd" title="Draw (D)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span class="lbl">Draw</span><kbd>D</kbd></button>
   <div class="donly seg" id="styles" role="group" aria-label="Brush style">
@@ -274,6 +330,7 @@
   <input class="donly" type="color" id="col" value="#ff2b2b" title="Colour">
   <button class="donly tog on" id="bm" title="Smooth lines"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M5 17A12 12 0 0 1 17 5"/></svg><span class="lbl">Smooth</span></button>
   <button class="donly" id="bz" title="Undo (Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg><span class="lbl">Undo</span><kbd>Z</kbd></button>
+  <button class="donly" id="by" title="Layers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg><span class="lbl">Layers</span></button>
   <button class="honly" id="bx" title="Clear drawing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg><span class="lbl">Clear drawing</span></button>
   <span class="sep honly"></span>
   <button class="honly" id="bp" title="Who can draw"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="lbl">Who can draw</span></button>
@@ -298,6 +355,7 @@
   <div id="permList"></div>
 </div>
 <div id="status"></div>
+<div id="who"><button id="whoBtn" type="button" aria-expanded="false" aria-controls="whoList"><i></i><span id="whoCount">0 here</span></button><div id="whoList"></div></div>
 
 <div id="lobby">
   <div class="lb-wrap">
@@ -330,7 +388,7 @@
   var MAX = 600;                  // max characters on the big text
 
   function $(id) { return document.getElementById(id); }
-  var b = document.body, topP = $('top'), botP = $('bottom'), statusEl = $('status');
+  var b = document.body, topP = $('top'), msgEl = $('msg'), statusEl = $('status');
   var role = null, color = 'white', timer, guardTimer, extra = '', myCode = '';
   var sb = null, ch = null, subscribed = false, hosts = 0, members = 0, memberList = [];
   var chatEl = $('chat'), lastChat = 0, guest = 'guest' + Math.floor(100 + Math.random() * 900), myName = '';
@@ -396,18 +454,36 @@
     clearTimeout(guardTimer);
     if (ch && sb) { try { sb.removeChannel(ch); } catch (e) {} }
     ch = null; subscribed = false; hosts = 0; members = 0;
+    renderWho([]);
+  }
+  function renderWho(list) {
+    var box = $('whoList');
+    box.textContent = '';
+    $('whoCount').textContent = list.length + ' here';
+    $('whoBtn').classList.toggle('off', !list.length);
+    list.sort(function (x, y) { return (y.host - x.host) || x.name.localeCompare(y.name); }).forEach(function (u) {
+      var row = document.createElement('div'), av = document.createElement('span'), n = document.createElement('span'), t = document.createElement('span');
+      row.className = 'u'; av.className = 'av'; n.className = 'n'; t.className = 't';
+      av.textContent = u.name.charAt(0); av.style.background = 'hsl(' + hue(u.name.toLowerCase()) + ',55%,42%)';
+      n.textContent = u.name;
+      t.textContent = [u.host ? 'host' : '', u.me ? 'you' : ''].filter(Boolean).join(', ');
+      row.appendChild(av); row.appendChild(n); row.appendChild(t); box.appendChild(row);
+    });
+    if (!list.length) box.textContent = 'Not connected yet';
   }
   function people() {
     if (!ch) return;
-    var st = ch.presenceState(), h = 0, m = 0, names = [], list = [];
+    var st = ch.presenceState(), h = 0, m = 0, names = [], list = [], all = [];
     Object.keys(st).forEach(function (k) {
       st[k].forEach(function (p) {
+        if (p.role === 'host' || p.role === 'member') all.push({ name: String(p.name || 'guest').slice(0, 20), host: p.role === 'host' ? 1 : 0, me: p.cid === cid && p.role === role });
         if (p.name) names.push(String(p.name).slice(0, 20));
         if (p.role === 'host') h++;
         else if (p.role === 'member') { m++; list.push({ cid: String(p.cid || '').slice(0, 40), name: String(p.name || '').slice(0, 20) }); }
       });
     });
     hosts = h; members = m; memberList = list;
+    renderWho(all);
     $('room').title = 'Copy invite link' + (names.length ? ' \u00b7 ' + names.slice(0, 8).join(', ') + (names.length > 8 ? ' +' + (names.length - 8) : '') : '');
     if (role === 'host') renderPerm();
     updateRoom();
@@ -452,7 +528,7 @@
     if (!d || typeof d !== 'object') return;
     if (role === 'host') {
       if (d.t === 'chat') addChat(d.name, d.text);
-      else if (d.t === 'hello') { sendAll(topState()); sendPerm(); sendAll({ t: 'drawAll', shapes: shapes }); }
+      else if (d.t === 'hello') { sendAll(topState()); sendPerm(); sendLayers(); sendAll({ t: 'boxes', boxes: boxes }); sendAll({ t: 'drawAll', shapes: shapes }); }
       else if (d.t === 'shape') acceptShape(d);
       else if (d.t === 'undo') acceptUndo(d);
     } else if (role === 'member') onMemberData(d);
@@ -476,7 +552,122 @@
   }
   function render() {
     cx.clearRect(0, 0, cv.width, cv.height);
-    for (var i = 0; i < shapes.length; i++) drawShape(shapes[i]);
+    if (!sheet) sheet = document.createElement('canvas');
+    if (sheet.width !== cv.width || sheet.height !== cv.height) { sheet.width = cv.width; sheet.height = cv.height; }
+    var main = cx, sc = sheet.getContext('2d');
+    layers.forEach(function (ly) {
+      if (!ly.v) return;
+      sc.clearRect(0, 0, sheet.width, sheet.height);
+      cx = sc;
+      for (var i = 0; i < shapes.length; i++) if ((shapes[i].l || 'l1') === ly.id) drawShape(shapes[i]);
+      cx = main;
+      cx.drawImage(sheet, 0, 0);
+    });
+  }
+  var sheet = null, layers = [{ id: 'l1', name: 'Layer 1', v: 1 }], active = 'l1', MAXL = 8;
+  function layerById(id) { for (var i = 0; i < layers.length; i++) if (layers[i].id === id) return layers[i]; return null; }
+  function sendLayers() { sendAll({ t: 'layers', layers: layers }); }
+  function layersChanged() { render(); renderLayers(); sendLayers(); }
+  function applyLayers(list) {
+    if (!Array.isArray(list)) return;
+    var out = list.slice(0, MAXL).map(function (l) { l = l || {}; return { id: String(l.id || '').slice(0, 12), name: String(l.name || 'Layer').slice(0, 20), v: l.v ? 1 : 0 }; });
+    if (!out.length) return;
+    layers = out;
+    if (!layerById(active)) active = layers[layers.length - 1].id;
+    render(); renderLayers();
+  }
+  function renderLayers() {
+    var box = $('layers');
+    box.textContent = '';
+    function btn(parent, label, title, cls, fn) {
+      var x = document.createElement('button'); x.type = 'button'; x.textContent = label; x.title = title; x.className = cls;
+      x.onclick = function (e) { e.stopPropagation(); fn(); }; parent.appendChild(x); return x;
+    }
+    layers.slice().reverse().forEach(function (ly) {      // top layer is listed first
+      var i = layers.indexOf(ly), row = document.createElement('div');
+      row.className = 'lrow' + (ly.id === active ? ' on' : '') + (ly.v ? '' : ' off');
+      btn(row, ly.name, 'Draw on this layer', 'lname', function () { active = ly.id; renderLayers(); });
+      btn(row, ly.v ? 'Hide' : 'Show', 'Show or hide for everyone', 'honly', function () { ly.v = ly.v ? 0 : 1; layersChanged(); });
+      function move(d) { layers.splice(i, 1); layers.splice(i + d, 0, ly); layersChanged(); }
+      btn(row, '\u2191', 'Move up', 'honly', function () { move(1); }).disabled = i === layers.length - 1;
+      btn(row, '\u2193', 'Move down', 'honly', function () { move(-1); }).disabled = i === 0;
+      btn(row, '\u2715', 'Delete layer', 'honly', function () {
+        if (shapes.some(function (q) { return q.l === ly.id; }) && !confirm('Delete ' + ly.name + ' and everything on it?')) return;
+        layers.splice(i, 1); shapes = shapes.filter(function (q) { return q.l !== ly.id; });
+        if (active === ly.id) active = layers[layers.length - 1].id;
+        layersChanged(); sendDrawAll();
+      }).disabled = layers.length === 1;
+      box.appendChild(row);
+    });
+    btn(box, '+ New layer', 'Add a layer on top', 'honly ladd', function () {
+      var n = 1; while (layers.some(function (l) { return l.name === 'Layer ' + n; })) n++;
+      var id = 'l' + Date.now().toString(36);
+      layers.push({ id: id, name: 'Layer ' + n, v: 1 }); active = id; layersChanged();
+    }).disabled = layers.length >= MAXL;
+  }
+
+  // ---------- text boxes ----------
+  var boxes = [], boxEls = {}, boxTimer = null;
+  function num(v, lo, hi, d) { v = +v; return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; }
+  function sendBoxes() {   // at most one message every 80ms
+    if (role !== 'host' || boxTimer) return;
+    boxTimer = setTimeout(function () { boxTimer = null; if (role === 'host') sendAll({ t: 'boxes', boxes: boxes }); }, 80);
+  }
+  function placeBox(bx) {
+    var el = boxEls[bx.id];
+    el.style.left = bx.x * 100 + '%'; el.style.top = bx.y * 100 + '%'; el.style.width = bx.w * 100 + '%';
+    el.style.fontSize = 'max(12px, ' + bx.s * 100 + 'vw)';
+  }
+  function dragger(btn, bx, kind) {
+    btn.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var x0 = e.clientX, y0 = e.clientY, o = { x: bx.x, y: bx.y, w: bx.w, s: bx.s };
+      boxEls[bx.id].querySelector('.tx').focus();
+      try { btn.setPointerCapture(e.pointerId); } catch (x) {}
+      btn.onpointermove = function (ev) {
+        var dx = (ev.clientX - x0) / innerWidth, dy = (ev.clientY - y0) / innerHeight;
+        if (kind === 'mv') { bx.x = num(o.x + dx, 0, 0.95, o.x); bx.y = num(o.y + dy, 0, 0.95, o.y); }
+        else if (kind === 'wd') bx.w = num(o.w + dx, 0.08, 1, o.w);
+        else { var k = num((o.w + dx) / o.w, 0.3, 5, 1); k = num(o.s * k, 0.01, 0.2, o.s) / o.s; bx.s = o.s * k; bx.w = num(o.w * k, 0.08, 1, o.w); }
+        placeBox(bx); sendBoxes();
+      };
+      btn.onpointerup = btn.onpointercancel = function () { btn.onpointermove = null; };
+    });
+  }
+  function makeBox(bx) {
+    var el = document.createElement('div'), tx = document.createElement('div');
+    el.className = 'box'; tx.className = 'tx'; tx.spellcheck = false;
+    el.appendChild(tx); boxEls[bx.id] = el;
+    if (role === 'host') {
+      setEditable(tx, true);
+      tx.addEventListener('input', function () {
+        if (!tx.innerText.trim()) tx.textContent = '';
+        bx.text = tx.innerText.slice(0, 300); sendBoxes();
+      });
+      [['mv', '\u2725', 'Move'], ['rm', '\u2715', 'Delete'], ['wd', '\u2194', 'Width'], ['rs', '\u2921', 'Resize']].forEach(function (d) {
+        var h = document.createElement('button'); h.type = 'button'; h.className = d[0]; h.textContent = d[1]; h.title = d[2];
+        el.appendChild(h);
+        if (d[0] === 'rm') h.onclick = function () { boxes.splice(boxes.indexOf(bx), 1); el.remove(); delete boxEls[bx.id]; sendBoxes(); };
+        else dragger(h, bx, d[0]);
+      });
+    }
+    $('boxes').appendChild(el);
+    tx.textContent = bx.text; placeBox(bx);
+    return tx;
+  }
+  function setBoxes(list) {
+    $('boxes').textContent = ''; boxEls = {}; boxes = [];
+    (Array.isArray(list) ? list.slice(0, 30) : []).forEach(function (q) {
+      if (!q) return;
+      var bx = { id: String(q.id || '').slice(0, 20), x: num(q.x, 0, 0.95, 0.3), y: num(q.y, 0, 0.95, 0.3), w: num(q.w, 0.08, 1, 0.3), s: num(q.s, 0.01, 0.2, 0.03), text: String(q.text || '').slice(0, 300) };
+      boxes.push(bx); makeBox(bx);
+    });
+  }
+  function addBox() {
+    if (role !== 'host' || boxes.length >= 30) return;
+    setDraw(false);
+    var n = boxes.length % 6, bx = { id: 'b' + Date.now().toString(36), x: 0.35 + n * 0.02, y: 0.62 + n * 0.03, w: 0.3, s: 0.03, text: '' };
+    boxes.push(bx); makeBox(bx).focus(); sendBoxes();
   }
   var STYLES = ['pen', 'marker', 'highlighter', 'water', 'eraser'];
   function rng(str) {
@@ -538,7 +729,7 @@
       if (Array.isArray(q) && isFinite(q[0]) && isFinite(q[1])) pts.push([Math.max(0, Math.min(1, +q[0])), Math.max(0, Math.min(1, +q[1]))]);
     }
     if (!pts.length) return null;
-    return { id: String(s.id || '').slice(0, 40), by: String(s.by || '').slice(0, 40), k: STYLES.indexOf(s.k) > -1 ? s.k : 'pen', sm: s.sm ? 1 : 0, w: Math.max(0.0015, Math.min(0.03, +s.w || 0.007)), c: /^#[0-9a-f]{6}$/i.test(s.c) ? s.c : '#ff2b2b', p: pts };
+    return { id: String(s.id || '').slice(0, 40), by: String(s.by || '').slice(0, 40), k: STYLES.indexOf(s.k) > -1 ? s.k : 'pen', sm: s.sm ? 1 : 0, w: Math.max(0.0015, Math.min(0.03, +s.w || 0.007)), l: String(s.l || 'l1').slice(0, 12), c: /^#[0-9a-f]{6}$/i.test(s.c) ? s.c : '#ff2b2b', p: pts };
   }
   function pushShape(force) {
     var now = Date.now();
@@ -602,7 +793,7 @@
     var was = myAllowed;
     myAllowed = allowAll || allowedSet[cid] === true;
     b.classList.toggle('candraw', myAllowed);
-    if (!myAllowed) { if (drawing) setDraw(false); cur = null; }
+    if (!myAllowed) { if (drawing) setDraw(false); cur = null; b.classList.remove('layersopen'); }
     else if (!was) peek();
   }
   function renderPerm() {
@@ -641,9 +832,10 @@
   var sx = 0, sy = 0, lastRaw = null;
   cv.addEventListener('pointerdown', function (e) {
     if (!canDraw() || !drawing) return;
+    if (!layerById(active).v) { setStatus('that layer is hidden'); setTimeout(resetStatus, 1500); return; }
     try { cv.setPointerCapture(e.pointerId); } catch (x) {}
     var p = pt(e); sx = p[0]; sy = p[1]; lastRaw = p;
-    cur = { id: cid + '-' + (++shapeN).toString(36) + Date.now().toString(36), by: cid, k: penStyle, sm: smoothOn ? 1 : 0, w: penSize * 0.0023, c: penColor, p: [p] };
+    cur = { id: cid + '-' + (++shapeN).toString(36) + Date.now().toString(36), by: cid, k: penStyle, l: active, sm: smoothOn ? 1 : 0, w: penSize * 0.0023, c: penColor, p: [p] };
     shapes.push(cur); render(); pushShape(true);
   });
   cv.addEventListener('pointermove', function (e) {
@@ -746,14 +938,14 @@
 
   function sendChat() {
     if (!role) return;
-    var text = botP.innerText.replace(/\s+/g, ' ').trim().slice(0, 200);
+    var text = msgEl.value.replace(/\s+/g, ' ').trim().slice(0, 200);
     if (!text) return;
     if (!subscribed) { setStatus('not connected yet'); return; }
     var now = Date.now(); if (now - lastChat < 700) return; lastChat = now;
     var name = currentName();
     sendAll({ t: 'chat', name: name, text: text });
     addChat(name, text);
-    botP.textContent = '';
+    msgEl.value = '';
   }
   function onMemberData(d) {
     var i, s, list;
@@ -765,6 +957,8 @@
     } else if (d.t === 'shape') acceptShape(d);
     else if (d.t === 'undo') acceptUndo(d);
     else if (d.t === 'perm') applyPerm(d);
+    else if (d.t === 'layers') applyLayers(d.layers);
+    else if (d.t === 'boxes') setBoxes(d.boxes);
     else if (d.t === 'chat') addChat(d.name, d.text);
     else if (d.t === 'clearchat') clearChat();
     else if (d.t === 'image') showScare(d.src, d.secs, !!d.sound);
@@ -773,17 +967,17 @@
   function enterRoom(r, code) {
     role = r; myCode = String(code).trim();
     b.classList.remove('lobby'); b.classList.add('inroom'); b.classList.toggle('host', r === 'host');
-    setEditable(topP, r === 'host'); setEditable(botP, true);
+    setEditable(topP, r === 'host'); 
     topP.setAttribute('data-ph', r === 'host' ? 'type here' : '');
-    botP.setAttribute('data-ph', 'message');
-    shapes = []; render(); clearChat(); applyColor('white');
+    layers = [{ id: 'l1', name: 'Layer 1', v: 1 }]; active = 'l1'; setBoxes([]); b.classList.remove('layersopen');
+    shapes = []; render(); renderLayers(); clearChat(); applyColor('white');
     allowedSet = {}; allowAll = false; myAllowed = false; hostCid = ''; b.classList.remove('candraw'); setDraw(false);
-    shownTop = ''; topBirth = []; topP.textContent = ''; botP.textContent = '';
+    shownTop = ''; topBirth = []; topP.textContent = ''; msgEl.value = '';
     $('scare').classList.remove('on');
     $('roomCode').textContent = myCode; $('roomPeople').textContent = '';
     try { history.replaceState(null, '', '#' + myCode); } catch (e) {}
     connect(myCode, r);
-    if (r === 'host') topP.focus(); else botP.focus();
+    if (r === 'host') topP.focus(); else if (!matchMedia('(pointer:coarse)').matches) msgEl.focus();
     peek();
   }
 
@@ -826,7 +1020,7 @@
   }
   function showLobby() {
     leave(); role = null; members = 0; hosts = 0; memberList = [];
-    b.classList.remove('arrive', 'host', 'inroom', 'pin', 'show', 'permopen', 'candraw', 'drawing', 'hidebar');
+    b.classList.remove('whoopen', 'layersopen', 'arrive', 'host', 'inroom', 'pin', 'show', 'permopen', 'candraw', 'drawing', 'hidebar');
     b.classList.add('lobby');
     setDraw(false); applyColor('white'); $('scare').classList.remove('on'); setStatus('');
     try { lbName.value = localStorage.getItem('ts-name') || ''; } catch (e) {}
@@ -870,8 +1064,8 @@
     return function () {
       var t = el.innerText;
       if (!t.trim()) { el.textContent = ''; }
-      else if (t.length > (el === botP ? 200 : MAX)) {
-        el.textContent = t.slice(0, el === botP ? 200 : MAX);
+      else if (t.length > MAX) {
+        el.textContent = t.slice(0, MAX);
         var r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
         var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
       }
@@ -880,10 +1074,13 @@
   }
   topP.addEventListener('input', onInput(topP));
   $('topWrap').addEventListener('click', function () { if (role === 'host' && !drawing) topP.focus(); });
-  botP.addEventListener('input', onInput(botP));
-  botP.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') { e.preventDefault(); sendChat(); }
-  });
+  $('bottom').addEventListener('submit', function (e) { e.preventDefault(); sendChat(); });
+  $('send').addEventListener('pointerdown', function (e) { e.preventDefault(); });   // keeps the phone keyboard open
+  // lift the message box and chat above the phone keyboard
+  if (window.visualViewport) {
+    var lift = function () { b.style.setProperty('--kb', Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + 'px'); };
+    visualViewport.addEventListener('resize', lift); visualViewport.addEventListener('scroll', lift);
+  }
   function fs() {
     if (document.fullscreenElement) document.exitFullscreen();
     else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
@@ -908,6 +1105,13 @@
   $('sz').oninput = function () { penSize = +this.value; $('szv').textContent = this.value; };
   $('col').oninput = function () { penColor = this.value; };
   $('bz').onclick = undo;
+  $('bt').onclick = addBox;
+  $('whoBtn').onclick = function () { this.setAttribute('aria-expanded', String(b.classList.toggle('whoopen'))); };
+  document.addEventListener('pointerdown', function (e) {
+    if (e.target.closest && e.target.closest('#who')) return;
+    b.classList.remove('whoopen'); $('whoBtn').setAttribute('aria-expanded', 'false');
+  }, true);
+  $('by').onclick = function () { b.classList.toggle('layersopen'); renderLayers(); };
   $('bp').onclick = function () { b.classList.toggle('permopen'); renderPerm(); if (b.classList.contains('permopen')) placePerm(); };
   document.addEventListener('pointerdown', function (e) {
     if (!b.classList.contains('permopen')) return;
@@ -948,10 +1152,11 @@
     if (!role) return;
     if (e.key === 'Escape' && drawing) { setDraw(false); return; }
     var a = document.activeElement;
-    if (a === topP || a === botP) return; // never hijack letters while typing
+    if (a === topP || a === msgEl || (a && a.isContentEditable)) { if (e.key === 'Escape') a.blur(); return; } // never hijack letters while typing
     var k = e.key.toLowerCase();
     if (role === 'host' && k === 'w') { applyColor('white'); broadcast(); }
     else if (role === 'host' && k === 'b') { applyColor('black'); broadcast(); }
+    else if (role === 'host' && k === 't' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); addBox(); }
     else if (canDraw() && k === 'd') setDraw(!drawing);
     else if (canDraw() && k === 'z') undo();
     else if (canDraw() && k === 'e' && !e.ctrlKey && !e.metaKey) { setStyle('eraser'); setDraw(true); }
