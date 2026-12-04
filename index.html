@@ -252,10 +252,32 @@
   #mfs svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   @media (pointer:coarse) { #mfs { display:flex; } }
 
+  /* endless canvas: the text, boxes and drawing move together */
+  #screen, #boxes { transform-origin:0 0; }
+  body.inroom #screen { touch-action:none; }
+  body.inroom #screen.long { touch-action:pan-y; }
+  body.panning, body.panning #draw, body.panning #screen * { cursor:grabbing !important; }
+  body.panning #draw { pointer-events:auto; }
+  #zoom { position:fixed; left:12px; bottom:calc(12px + env(safe-area-inset-bottom, 0px)); z-index:7; display:flex; align-items:center; padding:2px;
+    border-radius:999px; border:1px solid rgba(255,255,255,.14); background:rgba(18,18,18,.88); }
+  #zoom button { height:30px; min-width:30px; padding:0; border:0; border-radius:999px; background:transparent; color:#fff; font:600 15px system-ui, sans-serif; cursor:pointer; }
+  #zoom button:hover { background:rgba(255,255,255,.16); }
+  #zoom #zv { min-width:50px; font-size:12px; font-variant-numeric:tabular-nums; }
+  body.lobby #zoom { display:none; }
+  @media (max-width:700px), (max-height:500px) and (pointer:coarse) {
+    #zoom { top:calc(7px + env(safe-area-inset-top, 0px)); bottom:auto; left:auto; right:8px; padding:0; }
+    #zoom button { height:30px; min-width:28px; }
+    #zoom #zv { min-width:42px; }
+    body.hidebar #zoom { top:calc(46px + env(safe-area-inset-top, 0px)); }
+  }
+
   /* chat: scrollable feed with a height limit, fading out at the top, and an arrow to tuck it away */
   #chatWrap { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(58px + var(--kb, 0px) + env(safe-area-inset-bottom, 0px));
     width:min(460px, calc(100% - 16px)); z-index:4; display:flex; flex-direction:column; align-items:center; gap:4px; pointer-events:none; }
-  #chatWrap.empty, body.lobby #chatWrap { display:none; }
+  body.lobby #chatWrap { display:none; }
+  #chat:empty { display:none; }
+  body.chatoff #bottom { display:none !important; }
+  body.chatoff #chatWrap { bottom:calc(14px + var(--kb, 0px) + env(safe-area-inset-bottom, 0px)); }
   #chatBtn { display:flex; align-items:center; gap:6px; height:28px; padding:0 12px; border-radius:999px; border:1px solid var(--chatline);
     background:var(--chatbg); color:inherit; font:600 12px system-ui, sans-serif; cursor:pointer; pointer-events:auto; }
   #chatBtn svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; transition:transform .25s; }
@@ -356,7 +378,7 @@
   <button id="mFull" type="button" title="Fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
   <button id="mLand" type="button" title="Landscape" aria-label="Landscape"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="2"/><path d="M18 11v3"/></svg></button>
 </div>
-<div id="chatWrap" class="empty"><button id="chatBtn" type="button" aria-expanded="true" aria-controls="chat" title="Hide chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span id="chatLbl">Hide chat</span><span id="chatNew"></span></button><div id="chat"></div></div>
+<div id="chatWrap"><button id="chatBtn" type="button" aria-expanded="true" aria-controls="chat" title="Hide chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span id="chatLbl">Hide chat</span><span id="chatNew"></span></button><div id="chat"></div></div>
 <div id="layers"></div>
 <input type="file" id="file" accept="image/*" hidden>
 
@@ -379,7 +401,8 @@
   <label class="donly sz" title="Stroke size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17c3-8 6 4 9-4s6 4 9-4"/></svg><input type="range" id="sz" min="1" max="12" value="3"><span id="szv">3</span></label>
   <input class="donly" type="color" id="col" value="#ff2b2b" title="Colour">
   <button class="donly tog on" id="bm" title="Smooth lines"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M5 17A12 12 0 0 1 17 5"/></svg><span class="lbl">Smooth</span></button>
-  <button class="donly" id="bz" title="Undo (Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg><span class="lbl">Undo</span><kbd>Z</kbd></button>
+  <button class="donly" id="bz" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg><span class="lbl">Undo</span><kbd>Ctrl Z</kbd></button>
+  <button class="donly" id="br" title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg><span class="lbl">Redo</span><kbd>Ctrl Y</kbd></button>
   <button class="donly" id="by" title="Layers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg><span class="lbl">Layers</span></button>
   <button class="honly" id="bx" title="Clear drawing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg><span class="lbl">Clear drawing</span></button>
   <span class="sep honly"></span>
@@ -406,6 +429,7 @@
   <div id="permList"></div>
 </div>
 <div id="status"></div>
+<div id="zoom"><button id="zOut" type="button" title="Zoom out (-)" aria-label="Zoom out">&minus;</button><button id="zv" type="button" title="Reset view (0)">100%</button><button id="zIn" type="button" title="Zoom in (+)" aria-label="Zoom in">+</button></div>
 <div id="who"><button id="whoBtn" type="button" aria-expanded="false" aria-controls="whoList"><i></i><span id="whoCount">0 here</span></button><div id="whoList"></div></div>
 
 <div id="lobby">
@@ -463,7 +487,6 @@
     var atEnd = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 40;
     chatEl.appendChild(line);
     while (chatEl.children.length > 100) chatEl.removeChild(chatEl.firstChild);
-    $('chatWrap').classList.remove('empty');
     if (b.classList.contains('chatoff')) { unread++; $('chatNew').textContent = String(unread); }
     fit();
     if (atEnd || name === currentName()) chatEl.scrollTop = chatEl.scrollHeight;   // don't yank someone who scrolled up
@@ -471,12 +494,13 @@
   var unread = 0;
   function clearChat() {
     while (chatEl.firstChild) chatEl.removeChild(chatEl.firstChild);
-    unread = 0; $('chatNew').textContent = ''; $('chatWrap').classList.add('empty'); fit();
+    unread = 0; $('chatNew').textContent = ''; fit();
   }
   // on phones, keep the host's text above the chat and message box
   function fit() {
     var pane = $('topWrap'), top = innerHeight, i, r, els = [$('chatWrap'), $('bottom')];
     pane.style.paddingBottom = '';
+    setTimeout(function () { $('screen').classList.toggle('long', pane.scrollHeight > pane.clientHeight + 2); }, 0);
     for (i = 0; i < els.length; i++) { r = els[i].getBoundingClientRect(); if (r.height) top = Math.min(top, r.top); }
     if (top < innerHeight) pane.style.paddingBottom = Math.min(innerHeight * 0.6, innerHeight - top + 8) + 'px';
   }
@@ -607,7 +631,7 @@
     if (!d || typeof d !== 'object') return;
     if (role === 'host') {
       if (d.t === 'chat') addChat(d.name, d.text);
-      else if (d.t === 'hello') { sendAll(topState()); sendPerm(); sendLayers(); sendAll({ t: 'boxes', boxes: boxes }); sendAll({ t: 'drawAll', shapes: shapes }); }
+      else if (d.t === 'hello') { sendAll(topState()); sendPerm(); sendLayers(); sendAll({ t: 'boxes', boxes: boxes }); sendDrawAll(); }
       else if (d.t === 'shape') acceptShape(d);
       else if (d.t === 'undo') acceptUndo(d);
     } else if (role === 'member') onMemberData(d);
@@ -629,6 +653,8 @@
     cv.width = Math.round(innerWidth * d); cv.height = Math.round(innerHeight * d);
     render();
   }
+  var frame = 0;
+  function renderSoon() { if (!frame) frame = requestAnimationFrame(function () { frame = 0; render(); }); }
   function render() {
     cx.clearRect(0, 0, cv.width, cv.height);
     if (!sheet) sheet = document.createElement('canvas');
@@ -651,8 +677,8 @@
     moveTag(el, q); return el;
   }
   function moveTag(el, q) {
-    el.style.left = Math.min(q[0] * innerWidth, innerWidth - 90) + 'px';
-    el.style.top = Math.max(q[1] * innerHeight, 20) + 'px';
+    el.style.left = (q[0] * innerWidth * view.z + view.x) + 'px';
+    el.style.top = (q[1] * innerHeight * view.z + view.y) + 'px';
   }
   // one tag where each person's drawing starts; strokes close together share it
   function renderTags() {
@@ -662,7 +688,7 @@
     shapes.forEach(function (sh) {
       var ly = layerById(sh.l || 'l1'), q = sh.p[0];
       if (sh.k === 'eraser' || !ly || !ly.v) return;
-      if (placed.some(function (o) { return o.by === sh.by && Math.abs(o.x - q[0]) * innerWidth < 110 && Math.abs(o.y - q[1]) * innerHeight < 60; })) return;
+      if (placed.some(function (o) { return o.by === sh.by && Math.abs(o.x - q[0]) * innerWidth * view.z < 110 && Math.abs(o.y - q[1]) * innerHeight * view.z < 60; })) return;
       placed.push({ by: sh.by, x: q[0], y: q[1] });
       box.appendChild(makeTag(sh, q));
     });
@@ -737,8 +763,8 @@
       boxEls[bx.id].querySelector('.tx').focus();
       try { btn.setPointerCapture(e.pointerId); } catch (x) {}
       btn.onpointermove = function (ev) {
-        var dx = (ev.clientX - x0) / innerWidth, dy = (ev.clientY - y0) / innerHeight;
-        if (kind === 'mv') { bx.x = num(o.x + dx, 0, 0.95, o.x); bx.y = num(o.y + dy, 0, 0.95, o.y); }
+        var dx = (ev.clientX - x0) / view.z / innerWidth, dy = (ev.clientY - y0) / view.z / innerHeight;
+        if (kind === 'mv') { bx.x = num(o.x + dx, -20, 20, o.x); bx.y = num(o.y + dy, -20, 20, o.y); }
         else if (kind === 'wd') bx.w = num(o.w + dx, 0.08, 1, o.w);
         else { var k = num((o.w + dx) / o.w, 0.3, 5, 1); k = num(o.s * k, 0.01, 0.2, o.s) / o.s; bx.s = o.s * k; bx.w = num(o.w * k, 0.08, 1, o.w); }
         placeBox(bx); sendBoxes();
@@ -771,14 +797,14 @@
     $('boxes').textContent = ''; boxEls = {}; boxes = [];
     (Array.isArray(list) ? list.slice(0, 30) : []).forEach(function (q) {
       if (!q) return;
-      var bx = { id: String(q.id || '').slice(0, 20), x: num(q.x, 0, 0.95, 0.3), y: num(q.y, 0, 0.95, 0.3), w: num(q.w, 0.08, 1, 0.3), s: num(q.s, 0.01, 0.2, 0.03), text: String(q.text || '').slice(0, 300) };
+      var bx = { id: String(q.id || '').slice(0, 20), x: num(q.x, -20, 20, 0.3), y: num(q.y, -20, 20, 0.3), w: num(q.w, 0.08, 1, 0.3), s: num(q.s, 0.01, 0.2, 0.03), text: String(q.text || '').slice(0, 300) };
       boxes.push(bx); makeBox(bx);
     });
   }
   function addBox() {
     if (role !== 'host' || boxes.length >= 30) return;
     setDraw(false);
-    var n = boxes.length % 6, bx = { id: 'b' + Date.now().toString(36), x: 0.35 + n * 0.02, y: 0.2 + n * 0.03, w: 0.3, s: 0.03, text: '' };
+    var n = boxes.length % 6, bx = { id: 'b' + Date.now().toString(36), x: ((0.35 + n * 0.02) * innerWidth - view.x) / view.z / innerWidth, y: ((0.2 + n * 0.03) * innerHeight - view.y) / view.z / innerHeight, w: 0.3, s: 0.03, text: '' };
     boxes.push(bx); makeBox(bx).focus(); sendBoxes();
   }
   var STYLES = ['pen', 'marker', 'highlighter', 'water', 'eraser'];
@@ -806,9 +832,9 @@
   }
   function drawShape(s) {
     if (!s || !s.p || !s.p.length) return;
-    var w = cv.width, h = cv.height, lw = Math.max(2, Math.min(w, h) * (s.w || 0.007)), i, k = s.k, sm = !!s.sm;
+    var w = cv.width, h = cv.height, z = view.z, d = w / innerWidth, lw = Math.max(1.5, Math.min(w, h) * (s.w || 0.007) * z), i, k = s.k, sm = !!s.sm;
     var pts = [];
-    for (i = 0; i < s.p.length; i++) pts.push([s.p[i][0] * w, s.p[i][1] * h]);
+    for (i = 0; i < s.p.length; i++) pts.push([s.p[i][0] * w * z + view.x * d, s.p[i][1] * h * z + view.y * d]);
     cx.save();
     cx.strokeStyle = s.c; cx.lineCap = 'round'; cx.lineJoin = 'round';
     if (k === 'eraser') {   // rubs out the drawing only; the text underneath is a separate layer
@@ -838,10 +864,10 @@
     var pts = [], i, q;
     for (i = 0; i < s.p.length && i < 1500; i++) {
       q = s.p[i];
-      if (Array.isArray(q) && isFinite(q[0]) && isFinite(q[1])) pts.push([Math.max(0, Math.min(1, +q[0])), Math.max(0, Math.min(1, +q[1]))]);
+      if (Array.isArray(q) && isFinite(q[0]) && isFinite(q[1])) pts.push([num(q[0], -50, 50, 0), num(q[1], -50, 50, 0)]);
     }
     if (!pts.length) return null;
-    return { id: String(s.id || '').slice(0, 40), by: String(s.by || '').slice(0, 40), k: STYLES.indexOf(s.k) > -1 ? s.k : 'pen', sm: s.sm ? 1 : 0, w: Math.max(0.0015, Math.min(0.03, +s.w || 0.007)), l: String(s.l || 'l1').slice(0, 12), n: String(s.n || 'guest').slice(0, 20), c: /^#[0-9a-f]{6}$/i.test(s.c) ? s.c : '#ff2b2b', p: pts };
+    return { id: String(s.id || '').slice(0, 40), by: String(s.by || '').slice(0, 40), k: STYLES.indexOf(s.k) > -1 ? s.k : 'pen', sm: s.sm ? 1 : 0, w: num(s.w || 0.007, 0.00005, 0.3, 0.007), l: String(s.l || 'l1').slice(0, 12), n: String(s.n || 'guest').slice(0, 20), c: /^#[0-9a-f]{6}$/i.test(s.c) ? s.c : '#ff2b2b', p: pts };
   }
   function pushShape(force) {
     var now = Date.now();
@@ -849,7 +875,23 @@
     lastSend = now;
     sendAll({ t: 'shape', cid: cid, s: cur });
   }
-  function sendDrawAll() { sendAll({ t: 'drawAll', shapes: shapes }); }
+  // the server limits how big one message can be, so a full drawing is sent in pieces
+  var MAXS = 5000, drawTimers = [];
+  function sendDrawAll() {
+    var parts = [[]], size = 0;
+    shapes.forEach(function (sh) {
+      var n = JSON.stringify(sh).length;
+      if (size + n > 120000 && size) { parts.push([]); size = 0; }
+      parts[parts.length - 1].push(sh); size += n;
+    });
+    drawTimers.forEach(clearTimeout);
+    drawTimers = parts.map(function (list, i) {
+      return setTimeout(function () {
+        // skip anything undone or cleared while we were still sending
+        sendAll({ t: 'drawAll', add: i > 0, shapes: list.filter(function (sh) { return shapes.indexOf(sh) > -1; }) });
+      }, i * 80);
+    });
+  }
   function setDraw(on) {
     drawing = on && canDraw();
     b.classList.toggle('drawing', drawing);
@@ -861,11 +903,21 @@
     for (var i = shapes.length - 1; i >= 0; i--) {
       if (shapes[i].by === cid) {
         var id = shapes[i].id;
+        redoStack.push(shapes[i]);
         shapes.splice(i, 1); render();
         sendAll({ t: 'undo', cid: cid, id: id });
         return;
       }
     }
+  }
+  var redoStack = [];
+  function redo() {
+    if (!canDraw()) return;
+    var sh = redoStack.pop();
+    while (sh && !layerById(sh.l || 'l1')) sh = redoStack.pop();
+    if (!sh) return;
+    upsert(sh); render();
+    sendAll({ t: 'shape', cid: cid, s: sh });
   }
   function clearDrawing() { if (role !== 'host') return; shapes = []; render(); sendDrawAll(); }
   function canDraw() { return role === 'host' || myAllowed; }
@@ -878,14 +930,14 @@
   function upsert(sh) {
     for (var i = shapes.length - 1; i >= 0; i--) { if (shapes[i].id && shapes[i].id === sh.id) { shapes[i] = sh; return; } }
     shapes.push(sh);
-    if (shapes.length > 300) shapes.shift();
+    if (shapes.length > MAXS) shapes.shift();
   }
   function acceptShape(d) {
     if (!trusted(d.cid)) return;
     var sh = cleanShape(d.s);
     if (!sh || !sh.id) return;
     sh.by = String(d.cid).slice(0, 40);
-    upsert(sh); render(); liveTag(sh);
+    upsert(sh); renderSoon(); liveTag(sh);
   }
   function acceptUndo(d) {
     if (!trusted(d.cid)) return;
@@ -939,20 +991,21 @@
     pm.style.left = Math.max(12, Math.min(r.left, innerWidth - pw - 12)) + 'px';
     pm.style.top = (r.bottom + 10) + 'px';
   }
-  function pt(e) { return [Math.max(0, Math.min(1, e.clientX / innerWidth)), Math.max(0, Math.min(1, e.clientY / innerHeight))]; }
+  function pt(e) { return [num((e.clientX - view.x) / view.z / innerWidth, -50, 50, 0), num((e.clientY - view.y) / view.z / innerHeight, -50, 50, 0)]; }
 
   var sx = 0, sy = 0, lastRaw = null;
   cv.addEventListener('pointerdown', function (e) {
-    if (!canDraw() || !drawing) return;
+    if (!canDraw() || !drawing || e.button > 0 || gesture || spaceHeld) return;
+    redoStack = [];
     if (!layerById(active).v) { setStatus('that layer is hidden'); setTimeout(resetStatus, 1500); return; }
     try { cv.setPointerCapture(e.pointerId); } catch (x) {}
     var p = pt(e); sx = p[0]; sy = p[1]; lastRaw = p;
-    cur = { id: cid + '-' + (++shapeN).toString(36) + Date.now().toString(36), by: cid, n: currentName(), k: penStyle, l: active, sm: smoothOn ? 1 : 0, w: penSize * 0.0023, c: penColor, p: [p] };
+    cur = { id: cid + '-' + (++shapeN).toString(36) + Date.now().toString(36), by: cid, n: currentName(), k: penStyle, l: active, sm: smoothOn ? 1 : 0, w: penSize * 0.0023 / view.z, c: penColor, p: [p] };
     shapes.push(cur); render(); pushShape(true);
   });
   cv.addEventListener('pointermove', function (e) {
     if (!cur) return;
-    var evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [], j, p, l, changed = false, min = cur.sm ? 0.0012 : 0.002;
+    var evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [], j, p, l, changed = false, min = (cur.sm ? 0.0012 : 0.002) / view.z;
     if (!evs.length) evs = [e];
     for (j = 0; j < evs.length; j++) {
       p = pt(evs[j]); lastRaw = p;
@@ -961,22 +1014,93 @@
       if (Math.abs(p[0] - l[0]) + Math.abs(p[1] - l[1]) < min || cur.p.length >= 1500) continue;
       cur.p.push(p); changed = true;
     }
-    if (changed) { render(); pushShape(false); }
+    if (changed) { renderSoon(); pushShape(false); }
   });
   function endStroke() {
     if (!cur) return;
     if (cur.sm && lastRaw) {   // let the smoothed line catch up with where the pen actually stopped
       var l = cur.p[cur.p.length - 1], t, q;
-      if (Math.abs(lastRaw[0] - l[0]) + Math.abs(lastRaw[1] - l[1]) > 0.0012) {
+      if (Math.abs(lastRaw[0] - l[0]) + Math.abs(lastRaw[1] - l[1]) > 0.0012 / view.z) {
         for (t = 0.5; t <= 1; t += 0.5) { q = [l[0] + (lastRaw[0] - l[0]) * t, l[1] + (lastRaw[1] - l[1]) * t]; cur.p.push(q); }
         render();
       }
     }
+    cur.p = cur.p.map(function (q) { return [Math.round(q[0] * 1e5) / 1e5, Math.round(q[1] * 1e5) / 1e5]; });   // smaller to send
     pushShape(true); cur = null;
   }
   cv.addEventListener('pointerup', endStroke);
   cv.addEventListener('pointercancel', endStroke);
   window.addEventListener('resize', resize);
+
+  // ---------- endless canvas: everyone zooms and pans their own view ----------
+  var view = { x: 0, y: 0, z: 1 }, viewFrame = 0, spaceHeld = false, gesture = false, touches = {}, drag = null, pinch = null, panned = false;
+  function applyView() {
+    var t = view.z === 1 && !view.x && !view.y ? '' : 'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.z + ')';
+    $('screen').style.transform = t; $('boxes').style.transform = t;
+    $('zv').textContent = Math.round(view.z * 100) + '%';
+    if (!viewFrame) viewFrame = requestAnimationFrame(function () { viewFrame = 0; render(); });
+  }
+  function zoomAt(k, px, py) {
+    var z = Math.max(0.1, Math.min(8, view.z * k)), r = z / view.z;
+    view.x = px - (px - view.x) * r; view.y = py - (py - view.y) * r; view.z = z; applyView();
+  }
+  function zoomMid(k) { zoomAt(k, innerWidth / 2, innerHeight / 2); }
+  function panBy(dx, dy) { view.x += dx; view.y += dy; applyView(); }
+  function resetView() { view.x = 0; view.y = 0; view.z = 1; applyView(); }
+  // true for the canvas itself, not for the bar, chat, panels or buttons
+  function onStage(t) { return t === b || t === document.documentElement || t === cv || !!(t.closest && t.closest('#screen, #boxes') && !t.closest('button')); }
+  function typing() { var a = document.activeElement; return !!a && (a.isContentEditable || a === $('msg') || a === $('lbName')); }
+  window.addEventListener('wheel', function (e) {
+    if (!role) return;
+    var zooming = e.ctrlKey || e.metaKey, unit = e.deltaMode === 1 ? 16 : 1;
+    if (!onStage(e.target)) { if (zooming) e.preventDefault(); return; }
+    if (!zooming && $('screen').classList.contains('long') && e.target.closest && e.target.closest('#topWrap')) return;
+    e.preventDefault();
+    if (zooming) zoomAt(Math.exp(-Math.max(-60, Math.min(60, e.deltaY * unit)) * 0.006), e.clientX, e.clientY);
+    else panBy(-e.deltaX * unit, -e.deltaY * unit);
+  }, { passive: false });
+  function two() { var k = Object.keys(touches), a = touches[k[0]], c = touches[k[1]]; return { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2, d: Math.hypot(a.x - c.x, a.y - c.y) || 1 }; }
+  window.addEventListener('pointerdown', function (e) {
+    if (!role) return;
+    panned = false;
+    if (!onStage(e.target)) return;
+    if (e.pointerType === 'touch') {
+      if (e.isPrimary) touches = {};
+      touches[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (Object.keys(touches).length === 2) {   // a second finger means zoom, so drop the line the first one started
+        if (cur) { shapes.splice(shapes.indexOf(cur), 1); sendAll({ t: 'undo', cid: cid, id: cur.id }); cur = null; render(); }
+        gesture = true; drag = null; pinch = two(); return;
+      }
+    }
+    var forced = e.button === 1 || spaceHeld, editing = e.target.closest && e.target.closest('[contenteditable="true"], [contenteditable="plaintext-only"]') && typing();
+    if (forced || (!drawing && e.button === 0 && !editing && !$('screen').classList.contains('long'))) {
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, on: forced };
+      if (forced) { e.preventDefault(); b.classList.add('panning'); }
+    }
+  }, true);
+  window.addEventListener('pointermove', function (e) {
+    if (touches[e.pointerId]) touches[e.pointerId] = { x: e.clientX, y: e.clientY };
+    if (pinch && Object.keys(touches).length >= 2) {
+      var n = two();
+      view.x += n.x - pinch.x; view.y += n.y - pinch.y; zoomAt(n.d / pinch.d, n.x, n.y); pinch = n; return;
+    }
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.on) {   // a small wobble is still a click
+      if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 8) return;
+      drag.on = true; b.classList.add('panning');
+    }
+    panned = true; panBy(e.clientX - drag.x, e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY;
+  }, true);
+  function lift(e) {
+    delete touches[e.pointerId];
+    if (Object.keys(touches).length < 2) pinch = null;
+    if (!Object.keys(touches).length) gesture = false;
+    if (drag && e.pointerId === drag.id) { drag = null; if (!spaceHeld) b.classList.remove('panning'); }
+  }
+  window.addEventListener('pointerup', lift, true);
+  window.addEventListener('pointercancel', lift, true);
+  window.addEventListener('keyup', function (e) { if (e.code === 'Space') { spaceHeld = false; b.classList.remove('panning'); } });
+  window.addEventListener('blur', function () { spaceHeld = false; drag = null; pinch = null; gesture = false; touches = {}; b.classList.remove('panning'); });
 
   // ---------- images ("scare") ----------
   var armed = null, actx = null, scareTimer;
@@ -1064,8 +1188,9 @@
     if (d.t === 'top') { renderTop(d.text); applyColor(d.color); }
     else if (d.t === 'drawAll' && Array.isArray(d.shapes)) {
       list = [];
-      for (i = 0; i < d.shapes.length && i < 300; i++) { s = cleanShape(d.shapes[i]); if (s) list.push(s); }
-      shapes = list; render();
+      for (i = 0; i < d.shapes.length && i < MAXS; i++) { s = cleanShape(d.shapes[i]); if (s) list.push(s); }
+      if (d.add) list.forEach(upsert); else shapes = list;
+      render();
     } else if (d.t === 'shape') acceptShape(d);
     else if (d.t === 'undo') acceptUndo(d);
     else if (d.t === 'perm') applyPerm(d);
@@ -1082,6 +1207,7 @@
     setEditable(topP, r === 'host'); 
     topP.setAttribute('data-ph', r === 'host' ? 'type here' : '');
     layers = [{ id: 'l1', name: 'Layer 1', v: 1 }]; active = 'l1'; setBoxes([]); b.classList.remove('layersopen');
+    redoStack = []; resetView();
     shapes = []; render(); renderLayers(); clearChat(); applyColor('white');
     allowedSet = {}; allowAll = false; myAllowed = false; hostCid = ''; b.classList.remove('candraw'); setDraw(false);
     shownTop = ''; topBirth = []; topP.textContent = ''; msgEl.value = '';
@@ -1129,7 +1255,7 @@
   }
   function showLobby() {
     leave(); role = null; members = 0; hosts = 0; memberList = [];
-    b.classList.remove('whoopen', 'layersopen', 'arrive', 'host', 'inroom', 'pin', 'show', 'permopen', 'candraw', 'drawing', 'hidebar');
+    resetView(); b.classList.remove('panning', 'whoopen', 'layersopen', 'arrive', 'host', 'inroom', 'pin', 'show', 'permopen', 'candraw', 'drawing', 'hidebar');
     b.classList.add('lobby');
     setDraw(false); applyColor('white'); $('scare').classList.remove('on'); setStatus('');
     try { lbName.value = localStorage.getItem('ts-name') || ''; } catch (e) {}
@@ -1182,13 +1308,13 @@
     };
   }
   topP.addEventListener('input', onInput(topP));
-  $('topWrap').addEventListener('click', function () { if (role === 'host' && !drawing) topP.focus(); });
+  $('topWrap').addEventListener('click', function () { if (role === 'host' && !drawing && !panned) topP.focus(); });
   $('bottom').addEventListener('submit', function (e) { e.preventDefault(); sendChat(); });
   $('send').addEventListener('pointerdown', function (e) { e.preventDefault(); });   // keeps the phone keyboard open
   // lift the message box and chat above the phone keyboard
   if (window.visualViewport) {
-    var lift = function () { b.style.setProperty('--kb', Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + 'px'); };
-    visualViewport.addEventListener('resize', lift); visualViewport.addEventListener('scroll', lift);
+    var liftKb = function () { b.style.setProperty('--kb', Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + 'px'); };
+    visualViewport.addEventListener('resize', liftKb); visualViewport.addEventListener('scroll', liftKb);
   }
   function isFull() { return document.fullscreenElement || document.webkitFullscreenElement; }
   function say(t) { setStatus(t); setTimeout(resetStatus, 4500); }
@@ -1228,6 +1354,10 @@
   $('sz').oninput = function () { penSize = +this.value; $('szv').textContent = this.value; };
   $('col').oninput = function () { penColor = this.value; };
   $('bz').onclick = undo;
+  $('br').onclick = redo;
+  $('zIn').onclick = function () { zoomMid(1.25); };
+  $('zOut').onclick = function () { zoomMid(0.8); };
+  $('zv').onclick = resetView;
   $('bt').onclick = addBox;
   $('bwho').onclick = function () { showWho = !showWho; this.classList.toggle('on', showWho); renderTags(); };
   $('mFull').onclick = fs;
@@ -1281,12 +1411,21 @@
     if (e.key === 'Escape' && drawing) { setDraw(false); return; }
     var a = document.activeElement;
     if (a === topP || a === msgEl || (a && a.isContentEditable)) { if (e.key === 'Escape') a.blur(); return; } // never hijack letters while typing
-    var k = e.key.toLowerCase();
+    var k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+    if (k === '=' || k === '+') { e.preventDefault(); zoomMid(1.25); return; }
+    if (k === '-') { e.preventDefault(); zoomMid(0.8); return; }
+    if (k === '0') { e.preventDefault(); resetView(); return; }
+    if (mod) {   // only undo and redo use Ctrl/Cmd; everything else stays with the browser
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+      else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
+      return;
+    }
+    if (e.altKey) return;
+    if (e.code === 'Space') { e.preventDefault(); spaceHeld = true; b.classList.add('panning'); return; }
     if (role === 'host' && k === 'w') { applyColor('white'); broadcast(); }
     else if (role === 'host' && k === 'b') { applyColor('black'); broadcast(); }
     else if (role === 'host' && k === 't' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); addBox(); }
     else if (canDraw() && k === 'd') setDraw(!drawing);
-    else if (canDraw() && k === 'z') undo();
     else if (canDraw() && k === 'e' && !e.ctrlKey && !e.metaKey) { setStyle('eraser'); setDraw(true); }
     else if (k === 'f') fs();
     else if (k === 'h') { b.classList.remove('pin'); b.classList.toggle('hidebar'); }
