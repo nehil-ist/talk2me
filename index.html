@@ -111,6 +111,13 @@
   var role = null, color = 'white', timer, retryTimer, extra = '', myCode = '';
   var peer = null, conns = [], tconn = null;
 
+  var PCFG = { config: { iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }
+  ] } };
+
   function clip(s) { return String(s || '').slice(0, MAX); }
   function applyColor(c) { color = (c === 'black') ? 'black' : 'white'; b.classList.toggle('dark', color === 'black'); }
   function setEditable(el, on) {
@@ -278,7 +285,7 @@
     if (!code) { try { code = localStorage.getItem('ts-code'); } catch (e) {} }
     if (!code) code = randCode();
     setStatus('connecting');
-    var p = new Peer(PREFIX + code);
+    var p = new Peer(PREFIX + code, PCFG);
     peer = p;
     p.on('open', function () {
       myCode = code;
@@ -286,12 +293,19 @@
       teacherStatus();
     });
     p.on('connection', function (c) {
-      c.on('open', function () {
+      setStatus('student is connecting\u2026');
+      var joined = function () {
+        if (conns.indexOf(c) !== -1) return;
         conns.push(c);
         c.send(topState());
         c.send({ t: 'drawAll', shapes: shapes });
         teacherStatus();
-      });
+      };
+      c.on('open', joined);
+      if (c.open) joined();
+      setTimeout(function () {
+        if (!c.open) setStatus('a student tried to connect but it failed (their network may be blocking it)');
+      }, 12000);
       c.on('data', function (d) { if (d && d.t === 'reply') botP.textContent = clip(d.text); });
       var gone = function () { conns = conns.filter(function (x) { return x !== c; }); teacherStatus(); };
       c.on('close', gone); c.on('error', gone);
@@ -327,18 +341,23 @@
     clearTimeout(retryTimer);
     if (peer) { try { peer.destroy(); } catch (e) {} }
     setStatus('connecting');
-    var p = new Peer();
+    var p = new Peer(undefined, PCFG);
     peer = p;
+    var guard = setTimeout(function () {
+      if (peer === p && !b.classList.contains('joined')) retry('taking too long, retrying (network may be blocking it)');
+    }, 12000);
     var retry = function (msg) {
+      clearTimeout(guard);
       b.classList.remove('joined');
       setStatus(msg);
       clearTimeout(retryTimer);
       retryTimer = setTimeout(function () { if (role === 'student' && peer === p) joinStudent(code); }, 4000);
     };
     p.on('open', function () {
+      setStatus('reached server, looking for teacher\u2026');
       var c = p.connect(PREFIX + code, { reliable: true });
       tconn = c;
-      c.on('open', function () { b.classList.add('joined'); setStatus('connected'); sendReply(); });
+      c.on('open', function () { clearTimeout(guard); b.classList.add('joined'); setStatus('connected'); sendReply(); });
       c.on('data', onStudentData);
       c.on('close', function () { retry('disconnected, retrying'); });
       c.on('error', function () { retry('connection error, retrying'); });
