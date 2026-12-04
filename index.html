@@ -53,11 +53,19 @@
   #col { width:38px; height:34px; padding:0; border:0; border-radius:8px; background:none; cursor:pointer; }
   #thumb { height:34px; border-radius:6px; display:none; }
 
-  #join { position:fixed; top:calc(10px + env(safe-area-inset-top, 0px)); left:10px; width:90px;
-    font:inherit; font-size:14px; padding:6px 8px; border:1px solid rgba(128,128,128,.5);
-    border-radius:8px; background:transparent; color:inherit; opacity:.5; z-index:5; }
-  #join:focus { opacity:1; outline:none; }
-  body.teacher #join, body.joined #join { display:none; }
+  #ids { position:fixed; top:calc(10px + env(safe-area-inset-top, 0px)); left:10px; display:flex; gap:8px; z-index:5; }
+  #ids input { font:inherit; font-size:14px; padding:6px 8px; width:100px; box-sizing:border-box;
+    border:1px solid rgba(128,128,128,.5); border-radius:8px; background:transparent; color:inherit; opacity:.5; }
+  #ids input:focus { opacity:1; outline:none; }
+  body.teacher #ids { display:none; }
+  body.joined #join { display:none; }
+  body.teacher #bottom { display:none; }
+
+  #chat { position:fixed; left:2vw; bottom:calc(16vh + env(safe-area-inset-bottom, 0px)); width:34vw; z-index:4;
+    pointer-events:none; display:flex; flex-direction:column; gap:4px; }
+  #chat .line { align-self:flex-start; max-width:100%; font-size:max(14px, 1.5vw); line-height:1.3;
+    padding:3px 8px; border-radius:8px; background:rgba(128,128,128,.18); word-break:break-word; }
+  #chat .nm { font-weight:700; }
 
   #status { position:fixed; right:12px; bottom:calc(8px + env(safe-area-inset-bottom, 0px));
     font-size:12px; opacity:.45; pointer-events:none; z-index:5; }
@@ -73,7 +81,11 @@
 <canvas id="draw"></canvas>
 <div id="scare"><img id="scareImg" alt=""></div>
 
-<input id="join" placeholder="code" maxlength="12" autocomplete="off" spellcheck="false">
+<div id="chat"></div>
+<div id="ids">
+  <input id="join" placeholder="code" maxlength="12" autocomplete="off" spellcheck="false">
+  <input id="nm" placeholder="name" maxlength="20" autocomplete="off" spellcheck="false">
+</div>
 <input type="file" id="file" accept="image/*" hidden>
 
 <div id="bar">
@@ -85,6 +97,7 @@
   <input class="tonly" type="color" id="col" value="#ff2b2b" title="Colour">
   <button class="tonly" id="bz">Undo (Z)</button>
   <button class="tonly" id="bx">Clear drawing</button>
+  <button class="tonly" id="bn">Clear chat</button>
   <button class="tonly" id="bi">Image</button>
   <img class="tonly" id="thumb" alt="">
   <select class="tonly" id="secs" title="How long it stays up">
@@ -110,7 +123,23 @@
   function $(id) { return document.getElementById(id); }
   var b = document.body, topP = $('top'), botP = $('bottom'), statusEl = $('status'), joinEl = $('join');
   var role = null, color = 'white', timer, guardTimer, extra = '', myCode = '';
-  var sb = null, ch = null, subscribed = false, teachers = 0, students = 0;
+  var sb = null, ch = null, subscribed = false, teachers = 0, students = 0, studentNames = [];
+  var chatEl = $('chat'), nmEl = $('nm'), lastChat = 0, guest = 'guest' + Math.floor(100 + Math.random() * 900);
+  try { nmEl.value = localStorage.getItem('ts-name') || ''; } catch (e) {}
+
+  function currentName() { return (nmEl.value.trim() || guest).slice(0, 20); }
+  function hue(str) { var h = 0, i; for (i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 360; return h; }
+  function addChat(name, text) {
+    name = String(name || 'guest').slice(0, 20); text = String(text || '').slice(0, 200);
+    if (!text.trim()) return;
+    var line = document.createElement('div'); line.className = 'line';
+    var n = document.createElement('span'); n.className = 'nm'; n.textContent = name;
+    n.style.color = 'hsl(' + hue(name.toLowerCase()) + ',75%,50%)';
+    var t = document.createElement('span'); t.textContent = ': ' + text;
+    line.appendChild(n); line.appendChild(t); chatEl.appendChild(line);
+    while (chatEl.children.length > 12) chatEl.removeChild(chatEl.firstChild);
+  }
+  function clearChat() { while (chatEl.firstChild) chatEl.removeChild(chatEl.firstChild); }
 
   function clip(s) { return String(s || '').slice(0, MAX); }
   function applyColor(c) { color = (c === 'black') ? 'black' : 'white'; b.classList.toggle('dark', color === 'black'); }
@@ -134,17 +163,26 @@
   }
   function people() {
     if (!ch) return;
-    var st = ch.presenceState(), t = 0, s = 0;
+    var st = ch.presenceState(), t = 0, s = 0, names = [];
     Object.keys(st).forEach(function (k) {
-      st[k].forEach(function (p) { if (p.role === 'teacher') t++; else if (p.role === 'student') s++; });
+      st[k].forEach(function (p) {
+        if (p.role === 'teacher') t++;
+        else if (p.role === 'student') { s++; if (p.name) names.push(String(p.name).slice(0, 20)); }
+      });
     });
-    teachers = t; students = s;
+    teachers = t; students = s; studentNames = names;
     if (role === 'teacher') teacherStatus();
     else if (subscribed) setStatus(teachers ? 'connected' : 'waiting for teacher');
   }
   function teacherStatus() {
     if (role !== 'teacher') return;
-    setStatus('code ' + myCode + ' \u00b7 ' + (students ? students + (students === 1 ? ' student' : ' students') : 'waiting for student'));
+    var who = 'waiting for student';
+    if (students) {
+      who = studentNames.length
+        ? studentNames.slice(0, 4).join(', ') + (studentNames.length > 4 ? ' +' + (studentNames.length - 4) : '')
+        : students + (students === 1 ? ' student' : ' students');
+    }
+    setStatus('code ' + myCode + ' \u00b7 ' + who);
   }
   function connect(code, r) {
     if (!window.supabase || !window.supabase.createClient) { setStatus('could not load Supabase (check internet)'); return; }
@@ -164,8 +202,8 @@
       if (status === 'SUBSCRIBED') {
         clearTimeout(guardTimer);
         subscribed = true;
-        c.track({ role: r });
-        if (r === 'student') { b.classList.add('joined'); sendAll({ t: 'hello' }); sendReply(); setStatus('waiting for teacher'); }
+        c.track({ role: r, name: r === 'student' ? currentName() : '' });
+        if (r === 'student') { b.classList.add('joined'); sendAll({ t: 'hello' }); setStatus('waiting for teacher'); }
         else teacherStatus();
         people();
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
@@ -178,7 +216,7 @@
   function onMsg(d) {
     if (!d || typeof d !== 'object') return;
     if (role === 'teacher') {
-      if (d.t === 'reply') botP.textContent = clip(d.text);
+      if (d.t === 'chat') addChat(d.name, d.text);
       else if (d.t === 'hello') { sendAll(topState()); sendAll({ t: 'drawAll', shapes: shapes }); }
     } else if (role === 'student') onStudentData(d);
   }
@@ -345,7 +383,17 @@
   }
 
   // ---------- student side ----------
-  function sendReply() { sendAll({ t: 'reply', text: clip(botP.innerText) }); }
+  function sendChat() {
+    if (role !== 'student') return;
+    var text = botP.innerText.replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (!text) return;
+    if (!subscribed) { setStatus('not connected yet'); return; }
+    var now = Date.now(); if (now - lastChat < 700) return; lastChat = now;
+    var name = currentName();
+    sendAll({ t: 'chat', name: name, text: text });
+    addChat(name, text);
+    botP.textContent = '';
+  }
   function onStudentData(d) {
     var i, s, list;
     if (d.t === 'top') { topP.textContent = clip(d.text); applyColor(d.color); }
@@ -356,7 +404,9 @@
     } else if (d.t === 'shape' && isFinite(d.i) && d.i >= 0 && d.i < 300) {
       s = cleanShape(d.s);
       if (s && d.i <= shapes.length) { shapes[d.i] = s; render(); }
-    } else if (d.t === 'image') showScare(d.src, d.secs, !!d.sound);
+    } else if (d.t === 'chat') addChat(d.name, d.text);
+    else if (d.t === 'clearchat') clearChat();
+    else if (d.t === 'image') showScare(d.src, d.secs, !!d.sound);
   }
   function joinStudent(code) {
     code = String(code || '').trim();
@@ -374,7 +424,7 @@
     botP.setAttribute('data-ph', role === 'teacher' ? '' : 'type here');
     if (role === 'teacher') {
       leave();
-      shapes = []; render();
+      shapes = []; render(); clearChat();
       botP.textContent = '';
       $('scare').classList.remove('on');
       topP.focus();
@@ -391,17 +441,25 @@
     return function () {
       var t = el.innerText;
       if (!t.trim()) { el.textContent = ''; }
-      else if (t.length > MAX) {
-        el.textContent = t.slice(0, MAX);
+      else if (t.length > (el === botP ? 200 : MAX)) {
+        el.textContent = t.slice(0, el === botP ? 200 : MAX);
         var r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
         var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
       }
-      if (role === 'teacher') broadcast(); else sendReply();
+      if (role === 'teacher') broadcast();
     };
   }
   topP.addEventListener('input', onInput(topP));
   $('topWrap').addEventListener('click', function () { if (role === 'teacher' && !drawing) topP.focus(); });
   botP.addEventListener('input', onInput(botP));
+  botP.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); sendChat(); }
+  });
+  nmEl.addEventListener('input', function () {
+    try { localStorage.setItem('ts-name', nmEl.value.trim()); } catch (e) {}
+    if (ch && subscribed && role === 'student') { try { ch.track({ role: 'student', name: currentName() }); } catch (e) {} }
+  });
+  nmEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') botP.focus(); });
 
   joinEl.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { joinStudent(joinEl.value); botP.focus(); }
@@ -423,6 +481,7 @@
   $('bt').onclick = function () { tool = (tool === 'pen') ? 'arrow' : 'pen'; $('bt').textContent = tool === 'pen' ? 'Pen' : 'Arrow'; };
   $('col').oninput = function () { penColor = this.value; };
   $('bz').onclick = undo;
+  $('bn').onclick = function () { clearChat(); sendAll({ t: 'clearchat' }); };
   $('bx').onclick = clearDrawing;
   $('bi').onclick = function () { $('file').click(); };
   $('file').onchange = function () { if (this.files && this.files[0]) loadImage(this.files[0]); this.value = ''; };
@@ -451,7 +510,7 @@
     if (!role) return;
     if (e.key === 'Escape' && drawing) { setDraw(false); return; }
     var a = document.activeElement;
-    if (a === topP || a === botP || a === joinEl) return; // never hijack letters while typing
+    if (a === topP || a === botP || a === joinEl || a === nmEl) return; // never hijack letters while typing
     var k = e.key.toLowerCase();
     if (role === 'teacher' && k === 'w') { applyColor('white'); broadcast(); }
     else if (role === 'teacher' && k === 'b') { applyColor('black'); broadcast(); }
