@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Screen</title>
+<style>
+  :root { box-sizing: border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; font-family: system-ui, sans-serif; }
+  body { background:#fff; color:#000; }
+  body.dark { background:#000; color:#fff; }
+
+  #screen { position:fixed; inset:0; display:flex; flex-direction:column;
+    padding-top:env(safe-area-inset-top, 0px); padding-bottom:env(safe-area-inset-bottom, 0px); }
+  .pane { flex:1; min-height:0; overflow:auto; padding:4vw; font-size:4vw; line-height:1.25;
+    outline:none; white-space:pre-wrap; word-break:break-word; }
+  #topWrap { display:flex; align-items:center; justify-content:center; }
+  #top { max-width:100%; min-width:2px; min-height:1.25em; text-align:center; outline:none;
+    white-space:pre-wrap; word-break:break-word; }
+  #bottom { position:fixed; left:50%; bottom:calc(7vh + env(safe-area-inset-bottom, 0px));
+    transform:translateX(-50%); width:70%; flex:none; min-height:2em; max-height:22vh;
+    padding:6px 12px; font-size:max(18px, 2.2vw); text-align:center; }
+  .pane:empty::before, #top:empty::before { content:attr(data-ph); opacity:.3; }
+
+  #bar { position:fixed; top:calc(12px + env(safe-area-inset-top, 0px)); left:50%;
+    transform:translateX(-50%); display:flex; gap:8px; padding:8px; border-radius:12px;
+    background:rgba(128,128,128,.3); backdrop-filter:blur(6px); opacity:0; transition:opacity .2s; z-index:5; }
+  body.show #bar { opacity:1; }
+  body.hidebar #bar { display:none; }
+  body:not(.teacher) .tonly { display:none; }
+  #bar button { font:inherit; font-size:14px; padding:8px 14px; border:0; border-radius:8px;
+    cursor:pointer; background:#777; color:#fff; }
+  #bar button:hover { background:#444; }
+
+  #join { position:fixed; top:calc(10px + env(safe-area-inset-top, 0px)); left:10px; width:90px;
+    font:inherit; font-size:14px; padding:6px 8px; border:1px solid rgba(128,128,128,.5);
+    border-radius:8px; background:transparent; color:inherit; opacity:.5; z-index:5; }
+  #join:focus { opacity:1; outline:none; }
+  body.teacher #join, body.joined #join { display:none; }
+
+  #status { position:fixed; right:12px; bottom:calc(8px + env(safe-area-inset-bottom, 0px));
+    font-size:12px; opacity:.45; pointer-events:none; z-index:5; }
+</style>
+</head>
+<body>
+
+<div id="screen">
+  <div class="pane" id="topWrap"><div id="top" spellcheck="false"></div></div>
+  <div class="pane" id="bottom" spellcheck="false"></div>
+</div>
+
+<input id="join" placeholder="code" maxlength="12" autocomplete="off" spellcheck="false">
+
+<div id="bar">
+  <button class="tonly" id="bw">White (W)</button>
+  <button class="tonly" id="bb">Black (B)</button>
+  <button class="tonly" id="bc">Clear</button>
+  <button id="bf">Fullscreen (F)</button>
+  <button id="bh">Hide bar (H)</button>
+</div>
+<div id="status">starting</div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(function () {
+  // ---- settings you can change ----
+  var SECRET = 'tutor777';        // type this on the student screen to become the teacher
+  var PREFIX = 'tscreen-';        // just a name tag so codes don't clash with other apps
+  var MAX = 600;                  // max characters per side
+
+  function $(id) { return document.getElementById(id); }
+  var b = document.body, topP = $('top'), botP = $('bottom'), statusEl = $('status'), joinEl = $('join');
+  var role = null, color = 'white', timer, retryTimer, extra = '', myCode = '';
+  var peer = null, conns = [], tconn = null;
+
+  function clip(s) { return String(s || '').slice(0, MAX); }
+  function applyColor(c) { color = (c === 'black') ? 'black' : 'white'; b.classList.toggle('dark', color === 'black'); }
+  function setEditable(el, on) {
+    if (!on) { el.setAttribute('contenteditable', 'false'); return; }
+    el.setAttribute('contenteditable', 'plaintext-only');
+    if (el.contentEditable !== 'plaintext-only') el.setAttribute('contenteditable', 'true');
+  }
+  function setStatus(s) { if (s !== undefined) extra = s; statusEl.textContent = extra; }
+  function openConns() { return conns.filter(function (c) { return c.open; }); }
+
+  // ---------- teacher side ----------
+  function topState() { return { t: 'top', text: clip(topP.innerText), color: color }; }
+  function broadcast() {
+    if (role !== 'teacher') return;
+    var s = topState();
+    openConns().forEach(function (c) { try { c.send(s); } catch (e) {} });
+  }
+  function teacherStatus() {
+    var n = openConns().length;
+    setStatus('code ' + myCode + ' · ' + (n ? n + (n === 1 ? ' student' : ' students') : 'waiting for student'));
+  }
+  function randCode() { return String(Math.floor(10000 + Math.random() * 90000)); }
+  function startTeacher(code) {
+    if (typeof Peer === 'undefined') { setStatus('could not load PeerJS (check internet)'); return; }
+    if (!code) { try { code = localStorage.getItem('ts-code'); } catch (e) {} }
+    if (!code) code = randCode();
+    setStatus('connecting');
+    var p = new Peer(PREFIX + code);
+    peer = p;
+    p.on('open', function () {
+      myCode = code;
+      try { localStorage.setItem('ts-code', code); } catch (e) {}
+      teacherStatus();
+    });
+    p.on('connection', function (c) {
+      c.on('open', function () { conns.push(c); c.send(topState()); teacherStatus(); });
+      c.on('data', function (d) { if (d && d.t === 'reply') botP.textContent = clip(d.text); });
+      var gone = function () { conns = conns.filter(function (x) { return x !== c; }); teacherStatus(); };
+      c.on('close', gone); c.on('error', gone);
+    });
+    p.on('error', function (err) {
+      if (err.type === 'unavailable-id') { p.destroy(); startTeacher(randCode()); }
+      else setStatus('connection problem (' + err.type + ')');
+    });
+    p.on('disconnected', function () { try { p.reconnect(); } catch (e) {} });
+  }
+
+  // ---------- student side ----------
+  function sendReply() {
+    if (tconn && tconn.open) { try { tconn.send({ t: 'reply', text: clip(botP.innerText) }); } catch (e) {} }
+  }
+  function joinStudent(code) {
+    code = String(code || '').trim();
+    if (!code || role !== 'student') return;
+    if (typeof Peer === 'undefined') { setStatus('could not load PeerJS (check internet)'); return; }
+    clearTimeout(retryTimer);
+    if (peer) { try { peer.destroy(); } catch (e) {} }
+    setStatus('connecting');
+    var p = new Peer();
+    peer = p;
+    var retry = function (msg) {
+      b.classList.remove('joined');
+      setStatus(msg);
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(function () { if (role === 'student' && peer === p) joinStudent(code); }, 4000);
+    };
+    p.on('open', function () {
+      var c = p.connect(PREFIX + code, { reliable: true });
+      tconn = c;
+      c.on('open', function () { b.classList.add('joined'); setStatus('connected'); sendReply(); });
+      c.on('data', function (d) {
+        if (d && d.t === 'top') { topP.textContent = clip(d.text); applyColor(d.color); }
+      });
+      c.on('close', function () { retry('disconnected, retrying'); });
+      c.on('error', function () { retry('connection error, retrying'); });
+    });
+    p.on('error', function (err) {
+      if (err.type === 'peer-unavailable') retry('wrong code or teacher not online');
+      else retry('connection problem (' + err.type + ')');
+    });
+  }
+
+  // ---------- roles ----------
+  function setRole(r) {
+    role = r;
+    b.classList.toggle('teacher', role === 'teacher');
+    setEditable(topP, role === 'teacher');
+    setEditable(botP, role === 'student');
+    topP.setAttribute('data-ph', role === 'teacher' ? 'type here' : '');
+    botP.setAttribute('data-ph', role === 'teacher' ? '' : 'type here');
+    if (role === 'teacher') {
+      clearTimeout(retryTimer);
+      if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+      tconn = null; conns = [];
+      botP.textContent = '';
+      topP.focus();
+      startTeacher();
+    } else {
+      setStatus('enter code (top left)');
+      var h = location.hash.replace('#', '');
+      if (h) { joinEl.value = h; joinStudent(h); }
+      else botP.focus();
+    }
+  }
+
+  function onInput(el) {
+    return function () {
+      var t = el.innerText;
+      if (!t.trim()) { el.textContent = ''; }
+      else if (t.length > MAX) {
+        el.textContent = t.slice(0, MAX);
+        var r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+        var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      }
+      if (role === 'teacher') broadcast(); else sendReply();
+    };
+  }
+  topP.addEventListener('input', onInput(topP));
+  $('topWrap').addEventListener('click', function () { if (role === 'teacher') topP.focus(); });
+  botP.addEventListener('input', onInput(botP));
+
+  joinEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { joinStudent(joinEl.value); botP.focus(); }
+  });
+
+  function fs() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+  }
+  function peek() {
+    b.classList.add('show'); clearTimeout(timer);
+    timer = setTimeout(function () { b.classList.remove('show'); }, 2500);
+  }
+
+  $('bw').onclick = function () { applyColor('white'); broadcast(); };
+  $('bb').onclick = function () { applyColor('black'); broadcast(); };
+  $('bc').onclick = function () { topP.textContent = ''; broadcast(); topP.focus(); };
+  $('bf').onclick = fs;
+  $('bh').onclick = function () { b.classList.add('hidebar'); };
+
+  document.addEventListener('mousemove', function () { if (!b.classList.contains('hidebar')) peek(); });
+
+  // secret code: type it anywhere on the student screen to switch to teacher mode
+  var buf = '';
+  document.addEventListener('keydown', function (e) {
+    if (role !== 'student' || e.key.length !== 1) return;
+    buf = (buf + e.key).slice(-SECRET.length);
+    if (buf === SECRET) {
+      buf = '';
+      botP.textContent = '';
+      joinEl.value = '';
+      setRole('teacher');
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (!role) return;
+    var a = document.activeElement;
+    if (a === topP || a === botP || a === joinEl) return; // never hijack letters while typing
+    var k = e.key.toLowerCase();
+    if (role === 'teacher' && k === 'w') { applyColor('white'); broadcast(); }
+    else if (role === 'teacher' && k === 'b') { applyColor('black'); broadcast(); }
+    else if (k === 'f') fs();
+    else if (k === 'h') b.classList.toggle('hidebar');
+  });
+
+  setRole('student');
+  peek();
+})();
+</script>
+</body>
+</html>
